@@ -44,8 +44,9 @@ class SettingsScreenFocusTest {
     }
 
     @Test
-    fun qualityChoiceIsReachableFromMotionToggle() {
+    fun ambientToggleHandlesOkAndQualityRemainsReachable() {
         var cycled = false
+        var ambientToggled = false
 
         composeRule.setContent {
             TellyoTheme {
@@ -54,6 +55,7 @@ class SettingsScreenFocusTest {
                     navigationFocus = remember { FocusRequester() },
                     onAction = { action ->
                         if (action == SettingsAction.CycleVideoQuality) cycled = true
+                        if (action == SettingsAction.ToggleAmbientChannelColors) ambientToggled = true
                     },
                 )
             }
@@ -62,10 +64,19 @@ class SettingsScreenFocusTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Obmedziť animácie: vypnuté")
             .performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.onNodeWithContentDescription("Ambientné farby kanálov: zapnuté")
+            .assertIsFocused()
+            .performKeyInput {
+                pressKey(Key.Enter)
+                pressKey(Key.DirectionDown)
+            }
         composeRule.onNodeWithContentDescription("Kvalita videa: AUTO")
             .assertIsFocused()
             .performKeyInput { pressKey(Key.Enter) }
 
-        composeRule.runOnIdle { assertTrue(cycled) }
+        composeRule.runOnIdle {
+            assertTrue(cycled)
+            assertTrue(ambientToggled)
+        }
     }
 }

@@ -20,11 +20,13 @@ data class SettingsUiState(
     val reduceMotion: Boolean = false,
     val videoQuality: VideoQualityPreference = VideoQualityPreference.AUTO,
     val blockEmbedAds: Boolean = true,
+    val ambientChannelColors: Boolean = true,
     val isLoading: Boolean = true,
 )
 
 sealed interface SettingsAction {
     data object ToggleReduceMotion : SettingsAction
+    data object ToggleAmbientChannelColors : SettingsAction
     data object CycleVideoQuality : SettingsAction
     data object ToggleBlockEmbedAds : SettingsAction
     data object Reset : SettingsAction
@@ -44,6 +46,7 @@ class SettingsViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         reduceMotion = settings.reduceMotion,
+                        ambientChannelColors = settings.ambientChannelColors,
                         videoQuality = settings.videoQuality,
                         blockEmbedAds = settings.blockEmbedAds,
                         isLoading = false,
@@ -61,10 +64,12 @@ class SettingsViewModel @Inject constructor(
                 val current = settingsRepository.settings.first()
                 when (action) {
                     SettingsAction.ToggleReduceMotion -> settingsRepository.setReduceMotion(!current.reduceMotion)
+                    SettingsAction.ToggleAmbientChannelColors -> settingsRepository.setAmbientChannelColors(!current.ambientChannelColors)
                     SettingsAction.CycleVideoQuality -> settingsRepository.setVideoQuality(nextVideoQuality(current.videoQuality))
                     SettingsAction.ToggleBlockEmbedAds -> settingsRepository.setBlockEmbedAds(!current.blockEmbedAds)
                     SettingsAction.Reset -> {
                         settingsRepository.setReduceMotion(false)
+                        settingsRepository.setAmbientChannelColors(true)
                         settingsRepository.setVideoQuality(VideoQualityPreference.AUTO)
                         settingsRepository.setBlockEmbedAds(true)
                     }

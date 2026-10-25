@@ -54,12 +54,37 @@ class SettingsViewModelTest {
         assertEquals(true, repository.settings.value.blockEmbedAds)
     }
 
+    @Test fun ambientColorsDefaultToEnabledCanBeDisabledAndReset() {
+        val repository = DelayedSettings()
+        repository.gate.complete(Unit)
+        val model = SettingsViewModel(repository).also { store.put("settings", it) }
+        assertEquals(true, model.uiState.value.ambientChannelColors)
+        model.onAction(SettingsAction.ToggleAmbientChannelColors)
+        assertEquals(false, model.uiState.value.ambientChannelColors)
+        assertEquals(false, repository.settings.value.ambientChannelColors)
+        model.onAction(SettingsAction.Reset)
+        assertEquals(true, model.uiState.value.ambientChannelColors)
+        assertEquals(true, repository.settings.value.ambientChannelColors)
+    }
+
+    @Test fun rapidAmbientTogglesDoNotLoseTheSecondToggle() {
+        val repository = DelayedSettings()
+        val model = SettingsViewModel(repository).also { store.put("settings", it) }
+        repeat(2) { model.onAction(SettingsAction.ToggleAmbientChannelColors) }
+        repository.gate.complete(Unit)
+        assertEquals(true, model.uiState.value.ambientChannelColors)
+    }
+
     private class DelayedSettings : SettingsRepository {
         val gate = CompletableDeferred<Unit>()
         override val settings = MutableStateFlow(TellyoSettings())
         val qualityWrites = mutableListOf<VideoQualityPreference>()
         val motionWrites = mutableListOf<Boolean>()
         override suspend fun setLastChannel(id: String) = Unit
+        override suspend fun setAmbientChannelColors(enabled: Boolean) {
+            gate.await()
+            settings.value = settings.value.copy(ambientChannelColors = enabled)
+        }
         override suspend fun setBlockEmbedAds(enabled: Boolean) {
             gate.await()
             settings.value = settings.value.copy(blockEmbedAds = enabled)

@@ -53,6 +53,8 @@ import coil.compose.SubcomposeAsyncImageContent
 import com.tellyo.app.core.model.Channel
 import com.tellyo.app.core.model.Program
 import com.tellyo.app.core.ui.components.ChannelLogo
+import com.tellyo.app.core.ui.components.channelAmbient
+import com.tellyo.app.core.ui.components.rememberChannelAmbientColor
 import com.tellyo.app.core.ui.components.LiveBadge
 import com.tellyo.app.core.ui.components.SectionHeading
 import com.tellyo.app.core.ui.components.TellyoButton
@@ -250,6 +252,13 @@ private fun HomeUiState.presentation(channel: Channel, now: Instant = this.now):
         currentProgram = current,
         displayProgram = display,
     )
+}
+
+@Composable
+private fun HomeUiState.rememberPresentation(channel: Channel): ChannelPresentation {
+    // Focus changes should not re-sort the guide for every visible channel.
+    val programs = programsByChannel[channel.id]
+    return remember(channel, programs, now) { presentation(channel) }
 }
 
 internal fun channelLogoKey(channel: Channel): String = when (channel.id) {
@@ -457,7 +466,7 @@ private fun HeroPanel(
 ) {
     val selected = uiState.channels
         .firstOrNull { it.id == uiState.selectedChannelId }
-        ?.let { uiState.presentation(it) }
+        ?.let { uiState.rememberPresentation(it) }
     val largeText = LocalDensity.current.fontScale > 1.15f
     TellyoFocusableSurface(
         modifier = Modifier
@@ -684,7 +693,9 @@ private fun FavoriteChannels(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(channels, key = { _, item -> item.id }) { index, item ->
-            val presentation = uiState.presentation(item)
+            val presentation = uiState.rememberPresentation(item)
+            val ambientColor = rememberChannelAmbientColor(channelLogoKey(item), item.logoUrl)
+            var cardFocused by remember(item.id) { mutableStateOf(false) }
             TellyoFocusableSurface(
                 modifier = Modifier
                     .width(208.dp)
@@ -704,6 +715,7 @@ private fun FavoriteChannels(
                 focusRequester = cardFocusRequesters[index],
                 contentDescription = "${item.name}, ${presentation.displayProgram?.title ?: "Programové údaje nie sú dostupné"}",
                 onFocusChanged = { focused ->
+                    cardFocused = focused
                     if (focused) {
                         focusedCardId = item.id
                         onAction(HomeAction.FocusFavorite(item.id))
@@ -714,6 +726,7 @@ private fun FavoriteChannels(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .channelAmbient(ambientColor, cardFocused)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -772,8 +785,8 @@ private fun EpgPreview(
     val channel = uiState.channels.firstOrNull { it.id == uiState.selectedChannelId }
         ?: uiState.channels.firstOrNull()
     val now = uiState.now
-    val programs = channel?.let { uiState.presentation(it, now).programs }
-        .orEmpty().filter { it.end > now }
+    val channelPrograms = channel?.let { uiState.rememberPresentation(it).programs }.orEmpty()
+    val programs = remember(channelPrograms, now) { channelPrograms.filter { it.end > now } }
     val listState = rememberLazyListState()
     LaunchedEffect(channel?.id) { listState.scrollToItem(0) }
 

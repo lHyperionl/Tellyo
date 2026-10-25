@@ -8,6 +8,7 @@ Android TV / Google TV app for live television and programme guides, designed fo
 - Official Markíza, JOJ and TA3 web players with account access and optional filtering of separate ad requests (enabled by default).
 - Cached programme guides for 20 channels, with priority-aware imports and optional XMLTV overrides.
 - Persistent favorites, channel ordering, last-channel autoplay and playback quality settings.
+- Logo-colored ambient gradients on Home channel cards and the playback channel menu, enabled by default. Disable them in Nastavenia → Vzhľad a ovládanie → Ambientné farby kanálov.
 - Connection status, foreground-aware recovery that respects manual pause, and playback diagnostics.
 - Startup update checks with remote-friendly prompts, verified APK downloads and Android installer confirmation.
 

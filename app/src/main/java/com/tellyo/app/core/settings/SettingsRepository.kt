@@ -19,6 +19,7 @@ data class TellyoSettings(
     val reduceMotion: Boolean = false,
     val videoQuality: VideoQualityPreference = VideoQualityPreference.AUTO,
     val blockEmbedAds: Boolean = true,
+    val ambientChannelColors: Boolean = true,
 )
 
 interface SettingsRepository {
@@ -31,6 +32,8 @@ interface SettingsRepository {
     suspend fun setVideoQuality(preference: VideoQualityPreference)
 
     suspend fun setBlockEmbedAds(enabled: Boolean)
+
+    suspend fun setAmbientChannelColors(enabled: Boolean)
 }
 
 private val Context.tellyoSettingsDataStore by preferencesDataStore(name = "tellyo_settings")
@@ -47,6 +50,7 @@ class DataStoreSettingsRepository @Inject constructor(
                 lastChannelId = preferences[Keys.lastChannelId],
                 reduceMotion = preferences[Keys.reduceMotion] ?: false,
                 blockEmbedAds = preferences[Keys.blockEmbedAds] ?: true,
+                ambientChannelColors = preferences[Keys.ambientChannelColors] ?: true,
                 videoQuality = preferences[Keys.videoQuality]
                     ?.let { raw -> runCatching { VideoQualityPreference.valueOf(raw) }.getOrNull() }
                     ?: VideoQualityPreference.AUTO,
@@ -70,9 +74,14 @@ class DataStoreSettingsRepository @Inject constructor(
     }
 
     private object Keys {
+        val ambientChannelColors = booleanPreferencesKey("ambient_channel_colors")
         val lastChannelId = stringPreferencesKey("last_channel_id")
         val reduceMotion = booleanPreferencesKey("reduce_motion")
         val blockEmbedAds = booleanPreferencesKey("block_embed_ads")
         val videoQuality = stringPreferencesKey("video_quality")
+    }
+
+    override suspend fun setAmbientChannelColors(enabled: Boolean) {
+        context.tellyoSettingsDataStore.edit { it[Keys.ambientChannelColors] = enabled }
     }
 }

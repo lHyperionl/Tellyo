@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
                 }
                 CompositionLocalProvider(
                     LocalTellyoReduceMotion provides settingsUiState.reduceMotion,
+                    com.tellyo.app.core.ui.theme.LocalTellyoAmbientChannelColors provides settingsUiState.ambientChannelColors,
                 ) {
                     NetworkStatusOverlay(isInternetAvailable = uiState.isInternetAvailable) {
                         if (uiState.playerVisible) {

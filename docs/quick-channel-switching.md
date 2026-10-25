@@ -32,6 +32,18 @@ channel, reload broadcaster pages or recreate the media view. The Activity key
 boundary covers both native PlayerView and official WebView playback. Compose
 also supports key interception when the component is hosted independently.
 The rail uses immediate selection and scrolling, including reduced motion.
+The viewport stays still when the next selection is already fully visible;
+at an edge it scrolls only enough to reveal the row. Large jumps and wrapping
+position the target with one preceding row. Opening the rail starts at the
+target instead of composing the start of the catalogue first.
+
+Remote dispatch reads the latest browsing state directly and uses a cached
+channel index, so multiple repeats and an immediate OK between render frames
+are preserved. Programme lookup and time formatting are cached per visible
+row, and static row content can skip recomposition when only selection changes.
+Channel logos use ordinary asynchronous image composition with branded
+loading/error fallbacks. The dashboard also caches programme preparation across
+focus changes rather than repeatedly sorting each visible channel's schedule.
 
 Design variance 5, motion intensity 3, visual density 5. The supplied frontend
 skill is applied to hierarchy and brand preservation; web marketing layout,
@@ -42,6 +54,14 @@ same-channel confirmation, empty/removing channel lists, retained player focus
 and composition, and real Activity Back handling for native and web routes.
 
 ## Verification
+
+The scrolling performance follow-up builds both debug APKs and passes all 135
+JVM unit tests. Lint reports 0 errors and 38 warnings. Two new instrumentation
+regressions cover a 500-channel burst with reversal, wrapping and immediate OK,
+and a stationary viewport when moving between visible rows. They compile, but
+could not be executed in this session: the API 34 and API 36 emulators remained
+offline during startup. Frame-time improvements on TV hardware have not been
+measured.
 
 For the initial implementation, debug app and instrumentation APK assembly passed. All 130 JVM unit tests and
 9 targeted TV instrumentation tests passed on the API 36 emulator. Lint passed

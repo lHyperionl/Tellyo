@@ -1,6 +1,8 @@
 package com.tellyo.app.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,7 @@ fun SettingsScreen(
 ) {
     val motionFocus = entryFocus ?: remember { FocusRequester() }
     val qualityFocus = remember { FocusRequester() }
+    val ambientFocus = remember { FocusRequester() }
     val adFilterFocus = remember { FocusRequester() }
     val resetFocus = remember { FocusRequester() }
 
@@ -53,6 +56,7 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(top = 8.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -75,8 +79,19 @@ fun SettingsScreen(
             enabled = state.reduceMotion,
             focusRequester = motionFocus,
             navigationFocus = navigationFocus,
-            downFocus = qualityFocus,
+            downFocus = ambientFocus,
             onClick = { onAction(SettingsAction.ToggleReduceMotion) },
+        )
+
+        SettingsToggleRow(
+            title = "Ambientné farby kanálov",
+            description = "Farby loga na kartách Domov a v zozname kanálov počas prehrávania.",
+            enabled = state.ambientChannelColors,
+            focusRequester = ambientFocus,
+            navigationFocus = navigationFocus,
+            upFocus = motionFocus,
+            downFocus = qualityFocus,
+            onClick = { onAction(SettingsAction.ToggleAmbientChannelColors) },
         )
 
         SectionHeading(text = "Prehrávanie")
@@ -86,7 +101,7 @@ fun SettingsScreen(
             value = state.videoQuality.label,
             focusRequester = qualityFocus,
             navigationFocus = navigationFocus,
-            upFocus = motionFocus,
+            upFocus = ambientFocus,
             downFocus = adFilterFocus,
             onClick = { onAction(SettingsAction.CycleVideoQuality) },
         )
@@ -120,7 +135,7 @@ fun SettingsScreen(
             onClick = { onAction(SettingsAction.Reset) },
         )
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "Tellyo 0.1.0",
             color = TellyoColors.TextMuted,

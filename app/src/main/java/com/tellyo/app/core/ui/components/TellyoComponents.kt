@@ -70,8 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tellyo.app.core.ui.theme.TellyoColors
 import com.tellyo.app.core.ui.theme.LocalTellyoReduceMotion
-import coil.compose.SubcomposeAsyncImage
-import coil.compose.SubcomposeAsyncImageContent
+import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
 
 enum class TellyoIcon {
     HOME,
@@ -451,15 +451,19 @@ fun ChannelLogo(
     if (logoUrl.isNullOrBlank()) {
         fallback()
     } else {
-        SubcomposeAsyncImage(
-            model = logoUrl,
-            contentDescription = "$label logo",
-            contentScale = ContentScale.Fit,
-            modifier = imageModifier,
-            loading = { fallback() },
-            error = { fallback() },
-            success = { SubcomposeAsyncImageContent() },
-        )
+        // Logos appear in every lazy channel row. Avoid subcomposition during
+        // scrolling while keeping the branded loading/error fallback.
+        var showFallback by remember(logoUrl) { mutableStateOf(true) }
+        Box {
+            AsyncImage(
+                model = logoUrl,
+                contentDescription = "$label logo",
+                contentScale = ContentScale.Fit,
+                modifier = imageModifier,
+                onState = { showFallback = it !is AsyncImagePainter.State.Success },
+            )
+            if (showFallback) fallback()
+        }
     }
 }
 

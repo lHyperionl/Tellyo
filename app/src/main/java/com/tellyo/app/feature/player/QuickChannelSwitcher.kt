@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.sp
 import com.tellyo.app.core.model.Channel
 import com.tellyo.app.core.model.Program
 import com.tellyo.app.core.ui.components.ChannelLogo
+import com.tellyo.app.core.ui.components.channelAmbient
+import com.tellyo.app.core.ui.components.rememberChannelAmbientColor
+import androidx.compose.ui.draw.clip
 import com.tellyo.app.feature.home.channelLogoKey
 import com.tellyo.app.core.ui.theme.TellyoColors
 import java.time.Instant
@@ -57,13 +60,19 @@ fun QuickChannelSwitcher(
     content: @Composable (onPlayerBack: () -> Unit) -> Unit,
 ) {
     val available = remember(channels) { channels.filter { it.enabled } }
+    val channelIndices = remember(available) { available.withIndex().associate { it.value.id to it.index } }
     var browsedId by remember { mutableStateOf<String?>(null) }
     var inputGeneration by remember { mutableLongStateOf(0L) }
     val visible = browsedId != null && available.isNotEmpty()
-    val index = available.indexOfFirst { it.id == browsedId }.coerceAtLeast(0)
-    val back = { if (visible) browsedId = null else onBack() }
+    val index = channelIndices[browsedId] ?: 0
+    val latestOnBack by rememberUpdatedState(onBack)
+    val back = remember { { if (browsedId != null) browsedId = null else latestOnBack() } }
     val handleKey: (KeyEvent) -> Boolean = { event ->
-        val vertical = (visible || allowDirectionalSwitching) &&
+        // Read selection at dispatch time: several repeats (and OK) can arrive
+        // before the next composition, so captured visible/index values lose input.
+        val browserVisible = browsedId != null && available.isNotEmpty()
+        val currentIndex = channelIndices[browsedId] ?: channelIndices[playingChannelId] ?: 0
+        val vertical = (browserVisible || allowDirectionalSwitching) &&
             (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
         val channelKey = event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP ||
             event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN
@@ -72,7 +81,7 @@ fun QuickChannelSwitcher(
             KeyEvent.KEYCODE_NUMPAD_ENTER)
         val dismiss = event.keyCode in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE,
             KeyEvent.KEYCODE_DEL)
-        if (available.isNotEmpty() && (visible || browse) &&
+        if (available.isNotEmpty() && (browserVisible || browse) &&
             (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)) {
             inputGeneration++
         }
@@ -80,28 +89,26 @@ fun QuickChannelSwitcher(
             available.isEmpty() -> false
             browse -> {
                 if (event.action == KeyEvent.ACTION_DOWN) {
-                    val current = if (visible) index else
-                        available.indexOfFirst { it.id == playingChannelId }.coerceAtLeast(0)
                     val direction = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP ||
                         event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN) -1 else 1
-                    browsedId = available[(current + direction + available.size) % available.size].id
+                    browsedId = available[(currentIndex + direction + available.size) % available.size].id
                 }
                 true
             }
-            visible && confirm -> {
+            browserVisible && confirm -> {
                 // Commit on release so this OK press cannot also trigger player controls.
                 if (event.action == KeyEvent.ACTION_UP) {
-                    val id = available[index].id
+                    val id = available[currentIndex].id
                     browsedId = null
                     if (id != playingChannelId) onSwitchChannel(id)
                 }
                 true
             }
-            visible && dismiss -> {
+            browserVisible && dismiss -> {
                 if (event.action == KeyEvent.ACTION_UP) browsedId = null
                 true
             }
-            visible && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT) -> true
+            browserVisible && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT) -> true
             else -> false
         }
     }
@@ -124,10 +131,22 @@ fun QuickChannelSwitcher(
         content(back)
         BackHandler(enabled = visible) { browsedId = null }
         if (visible) {
-            val listState = rememberLazyListState()
+            val listState = rememberLazyListState(initialFirstVisibleItemIndex = (index - 1).coerceAtLeast(0))
             LaunchedEffect(index) {
-                // Instant scrolling keeps held-arrow browsing responsive and respects reduced motion.
-                listState.scrollToItem((index - 1).coerceAtLeast(0))
+                val layout = listState.layoutInfo
+                val selectedRow = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                // Move only when needed, keeping the viewport steady while the
+                // highlight travels through visible rows. Schedule one remeasure
+                // instead of forcing a synchronous layout for every repeat.
+                when {
+                    selectedRow == null -> listState.requestScrollToItem((index - 1).coerceAtLeast(0))
+                    selectedRow.offset < layout.viewportStartOffset -> listState.requestScrollToItem(index)
+                    selectedRow.offset + selectedRow.size > layout.viewportEndOffset -> {
+                        val overflow = selectedRow.offset + selectedRow.size - layout.viewportEndOffset
+                        listState.requestScrollToItem(listState.firstVisibleItemIndex,
+                            listState.firstVisibleItemScrollOffset + overflow)
+                    }
+                }
             }
             Column(
                 Modifier.align(Alignment.CenterEnd)
@@ -158,8 +177,11 @@ fun QuickChannelSwitcher(
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(available, key = { _, channel -> channel.id }) { rowIndex, channel ->
                         val highlighted = rowIndex == index
-                        val program = programsByChannel[channel.id].orEmpty()
-                            .firstOrNull { it.start <= now && it.end > now }
+                        val ambientColor = rememberChannelAmbientColor(channelLogoKey(channel), channel.logoUrl)
+                        val programs = programsByChannel[channel.id]
+                        val program = remember(programs, now) {
+                            programs?.firstOrNull { it.start <= now && it.end > now }
+                        }
                         Row(
                             Modifier.fillMaxWidth()
                                 .semantics { selected = highlighted }
@@ -168,6 +190,8 @@ fun QuickChannelSwitcher(
                                 .border(if (highlighted) 3.dp else 0.dp,
                                     if (highlighted) TellyoColors.FocusRing else Color.Transparent,
                                     RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .channelAmbient(ambientColor, highlighted, logoOnRight = false)
                                 .focusProperties { canFocus = false }
                                 .clickable {
                                     browsedId = null
@@ -177,24 +201,10 @@ fun QuickChannelSwitcher(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                ChannelLogo(channelLogoKey(channel), logoUrl = channel.logoUrl,
-                                    modifier = Modifier.width(64.dp).height(32.dp))
-                                Text(channel.number.toString(), color = TellyoColors.TextMuted, fontSize = 11.sp)
+                            val timeRange = remember(program) {
+                                program?.let { "${it.start.channelTime()} – ${it.end.channelTime()}" }
                             }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(channel.name, color = TellyoColors.TextPrimary, fontSize = 17.sp,
-                                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (channel.id == playingChannelId) {
-                                    Text("Práve sledujete", color = TellyoColors.PrimaryBlueBright, fontSize = 12.sp)
-                                }
-                                Text(program?.title ?: "Program nie je k dispozícii",
-                                    color = TellyoColors.TextSecondary, fontSize = 14.sp,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                if (program != null) Text(
-                                    "${program.start.channelTime()} – ${program.end.channelTime()}",
-                                    color = TellyoColors.TextMuted, fontSize = 12.sp)
-                            }
+                            ChannelBrowserRowContent(channel, program?.title, timeRange, channel.id == playingChannelId)
                         }
                     }
                 }
@@ -206,6 +216,35 @@ fun QuickChannelSwitcher(
                 }
             }
         }
+    }
+}
+
+// Selection changes only the row decoration; logos and programme text can skip
+// recomposition while the remote is held down.
+@Composable
+private fun RowScope.ChannelBrowserRowContent(
+    channel: Channel,
+    programTitle: String?,
+    timeRange: String?,
+    playing: Boolean,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        ChannelLogo(channelLogoKey(channel), logoUrl = channel.logoUrl,
+            modifier = Modifier.width(64.dp).height(32.dp))
+        Text(channel.number.toString(), color = TellyoColors.TextMuted, fontSize = 11.sp)
+    }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(channel.name, color = TellyoColors.TextPrimary, fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (playing) {
+            Text("Práve sledujete", color = TellyoColors.PrimaryBlueBright, fontSize = 12.sp)
+        }
+        Text(programTitle ?: "Program nie je k dispozícii",
+            color = TellyoColors.TextSecondary, fontSize = 14.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (timeRange != null) Text(
+            timeRange,
+            color = TellyoColors.TextMuted, fontSize = 12.sp)
     }
 }
 

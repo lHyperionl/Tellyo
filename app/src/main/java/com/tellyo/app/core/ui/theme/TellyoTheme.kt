@@ -38,6 +38,7 @@ object TellyoSpacing {
 
 /** User preference exposed to the design system without coupling components to DataStore. */
 val LocalTellyoReduceMotion = compositionLocalOf { false }
+val LocalTellyoAmbientChannelColors = compositionLocalOf { true }
 
 private val TellyoTypography = Typography(
     displayLarge = TextStyle(

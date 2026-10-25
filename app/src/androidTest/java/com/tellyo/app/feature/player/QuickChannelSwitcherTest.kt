@@ -105,6 +105,47 @@ class QuickChannelSwitcherTest {
         assertTrue(switched.isEmpty()) // OK on the playing channel does not reload it.
     }
 
+    @Test fun rapidRepeatsAcrossLargeLineupKeepEveryInputAndCommitLatestSelection() {
+        val lineup = listOf(channels.first()) + (1 until 500).map {
+            channel("channel-$it", it + 1, "Channel $it")
+        }
+        show(lineup)
+        // A held remote can deliver multiple events before Compose gets a frame.
+        rule.runOnIdle {
+            repeat(275) {
+                assertTrue(requireNotNull(handler)(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)))
+            }
+        }
+        rule.waitForIdle()
+        rule.onNode(hasText("Channel 275") and isSelected()).assertIsDisplayed()
+        assertTrue(switched.isEmpty())
+        rule.onNodeWithTag("stream").assertIsFocused()
+
+        rule.runOnIdle {
+            repeat(300) {
+                assertTrue(requireNotNull(handler)(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)))
+            }
+            // Reverse, wrap, then confirm without waiting for a redraw.
+            assertTrue(requireNotNull(handler)(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)))
+            assertTrue(requireNotNull(handler)(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER)))
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("channel-475"), switched)
+        assertEquals(0, playerDisposals)
+        rule.onNodeWithTag("quick-channel-switcher").assertDoesNotExist()
+    }
+
+    @Test fun movingHighlightBetweenVisibleRowsKeepsViewportStill() {
+        show(listOf(channels.first()) + (1 until 100).map {
+            channel("channel-$it", it + 1, "Channel $it")
+        })
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        val before = rule.onNodeWithText("Channel 1").fetchSemanticsNode().boundsInRoot
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        rule.onNode(hasText("Channel 2") and isSelected()).assertIsDisplayed()
+        assertEquals(before, rule.onNodeWithText("Channel 1").fetchSemanticsNode().boundsInRoot)
+    }
+
     @Test fun backClosesBrowserAndReturnsKeysToPlayer() {
         show()
         press(KeyEvent.KEYCODE_DPAD_DOWN)

@@ -542,6 +542,7 @@ class HomeViewModelTest {
         }
 
         override suspend fun setReduceMotion(enabled: Boolean) = Unit
+        override suspend fun setAmbientChannelColors(enabled: Boolean) = Unit
 
         override suspend fun setVideoQuality(preference: VideoQualityPreference) = Unit
         override suspend fun setBlockEmbedAds(enabled: Boolean) = Unit
