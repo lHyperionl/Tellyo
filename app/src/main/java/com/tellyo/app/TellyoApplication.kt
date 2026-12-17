@@ -54,6 +54,8 @@ class TellyoApplication : Application(), Configuration.Provider {
             WebViewCompat.startUpWebView(this, config) {}
         } catch (_: RuntimeException) {
             // Some TVs have no usable WebView. Native playback still works.
+        } catch (_: LinkageError) {
+            // An incompatible provider must not crash the background warm-up either.
         }
     }
 

@@ -20,6 +20,8 @@ Live Slovak and Czech television for **Android TV and Google TV**, designed for 
 
 Future releases are offered inside the app. Android asks you to confirm each installation.
 
+If the pinned tile still shows the old logo after an update, restart the TV from its system menu. Android TV Home can keep a cached banner until it restarts. You can leave Tellyo installed and pinned.
+
 ## Good to know
 
 An internet connection is required. Channel availability depends on the broadcaster, your region and your network. Some channels use the broadcaster's official web player; JOJ and Plus require an account.
