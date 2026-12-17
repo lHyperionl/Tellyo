@@ -13,6 +13,7 @@ import com.tellyo.app.core.ui.components.NetworkStatusOverlay
 import com.tellyo.app.core.ui.theme.TellyoTheme
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -51,10 +52,20 @@ class NetworkStatusOverlayTest {
         rule.waitUntil(5_000) { script(view, "document.readyState") == "\"complete\"" }
         assertEquals("1", script(view, "window.__tellyoReloadMarker = 1"))
         rule.runOnIdle { generation.value++ }
-        rule.waitUntil(5_000) { script(view, "typeof window.__tellyoReloadMarker") == "\"undefined\"" }
+        // Navigation can discard a pending JavaScript callback from the old page.
+        // Poll without blocking on any one callback during the document change.
+        val reloaded = AtomicBoolean(false)
+        rule.waitUntil(5_000) {
+            rule.runOnUiThread {
+                view.evaluateJavascript(
+                    "document.readyState === 'complete' && typeof window.__tellyoReloadMarker === 'undefined'",
+                ) { if (it == "true") reloaded.set(true) }
+            }
+            reloaded.get()
+        }
         rule.runOnIdle {
             assertSame(view, findWebView(rule.activity.window.decorView))
-            assertEquals(Pair("about:blank", 1), view.tag)
+            assertEquals(Triple("about:blank", 1, true), view.tag)
         }
     }
 

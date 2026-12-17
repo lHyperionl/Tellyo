@@ -37,7 +37,7 @@ data class GuideUiState(
 )
 
 sealed interface GuideAction {
-    data class FocusProgram(val programId: String) : GuideAction
+    data class FocusProgram(val program: Program) : GuideAction
     data class SelectProgram(val programId: String) : GuideAction
     data class OpenChannel(val channelId: String) : GuideAction
     data class ShiftWindow(val hours: Long) : GuideAction
@@ -68,7 +68,22 @@ class GuideViewModel @Inject constructor(
 
     fun onAction(action: GuideAction) {
         when (action) {
-            is GuideAction.FocusProgram -> _uiState.update { it.copy(focusedProgramId = action.programId) }
+            is GuideAction.FocusProgram -> {
+                val program = action.program
+                val state = _uiState.value
+                val end = state.windowStart.plus(Duration.ofHours(state.windowHours.toLong()))
+                val inWindow = program.end > state.windowStart && program.start < end
+                _uiState.update {
+                    it.copy(
+                        focusedProgramId = program.id,
+                        selectedProgram = null,
+                        windowStart = if (inWindow) it.windowStart else {
+                            program.start.truncatedTo(ChronoUnit.HOURS)
+                        },
+                    )
+                }
+                if (!inWindow) observeWindow()
+            }
             is GuideAction.SelectProgram -> _uiState.update { state ->
                 state.copy(
                     focusedProgramId = action.programId,
@@ -81,6 +96,7 @@ class GuideViewModel @Inject constructor(
                 it.copy(
                     windowStart = it.windowStart.plus(Duration.ofHours(action.hours)),
                     now = clock.now.value,
+                    focusedProgramId = null,
                     selectedProgram = null,
                 )
             }.also { observeWindow() }

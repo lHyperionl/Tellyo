@@ -74,6 +74,26 @@ class GuideViewModelTest {
     }
 
     @Test
+    fun previewMovesTheWindowOnlyForProgrammesOutsideTheGuide() {
+        val epg = CachedEpg()
+        val viewModel = newViewModel(epg)
+        viewModel.onAction(GuideAction.FocusProgram(epg.program))
+        assertEquals(1, epg.batchObservations)
+        val later = epg.program.copy(
+            id = "later",
+            start = epg.program.start.plus(Duration.ofHours(12)),
+            end = epg.program.end.plus(Duration.ofHours(12)),
+        )
+        viewModel.onAction(GuideAction.FocusProgram(later))
+        val state = viewModel.uiState.value
+        assertEquals(later.id, state.focusedProgramId)
+        assertTrue(state.windowStart <= later.start)
+        assertTrue(later.end <= state.windowStart.plus(Duration.ofHours(state.windowHours.toLong())))
+        assertEquals(2, epg.batchObservations)
+        assertEquals(0, epg.refreshes)
+    }
+
+    @Test
     fun emptyChannelListCompletesLoadingWithoutStartingRefresh() {
         val epg = CachedEpg()
         val viewModel = GuideViewModel(

@@ -1,6 +1,7 @@
 package com.tellyo.app.feature.player
 
 import android.view.KeyEvent
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
@@ -83,12 +84,14 @@ class OfficialEmbedPlaybackTest {
             }
             assertTrue(waitUntil(45_000) { !model.uiState.value.isLoading })
             listOf("joj", "joj-plus").forEach { channel ->
+                val start = SystemClock.elapsedRealtime()
                 instrumentation.runOnMainSync { model.onAction(HomeAction.PlayChannel(channel)) }
                 assertTrue(waitUntil(15_000) { model.uiState.value.playbackState is PlaybackState.OfficialEmbed })
                 handleTa3Consent(activity)
                 assertTrue("$channel must show the broadcaster's account gate", waitUntil(30_000) {
                     currentVideo(activity).optString("text").contains("PRIHLÁSIŤ SA")
                 })
+                android.util.Log.i("TellyoEmbedTiming", "$channel account gate after ${SystemClock.elapsedRealtime() - start} ms")
                 var loginFocused = false
                 repeat(16) {
                     if (!loginFocused) {
@@ -179,11 +182,15 @@ class OfficialEmbedPlaybackTest {
             val selectedIds = InstrumentationRegistry.getArguments().getString("embedIds")?.split(',')
             if (selectedIds != null) {
                 selectedIds.forEach { channel ->
+                    val start = SystemClock.elapsedRealtime()
                     open(channel)
                     if (channel == "ta3" || channel.startsWith("joj")) {
                         report.put("${channel}_consent", handleTa3Consent(activity))
                     }
                     val live = waitForVideo(activity, requireLive = true, timeoutMs = 240_000)
+                    val elapsed = SystemClock.elapsedRealtime() - start
+                    live.put("openToConfirmedLiveMs", elapsed)
+                    android.util.Log.i("TellyoEmbedTiming", "$channel confirmed live after $elapsed ms")
                     report.put(channel, live.put("channel", channel))
                     instrumentation.uiAutomation.takeScreenshot()?.let { screenshot ->
                         File(instrumentation.targetContext.filesDir, "$channel-live.png").outputStream().use {

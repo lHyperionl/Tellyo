@@ -7,7 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,10 +77,10 @@ fun QuickChannelSwitcher(
         val channelKey = event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP ||
             event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN
         val browse = vertical || channelKey
-        val confirm = event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER)
-        val dismiss = event.keyCode in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE,
-            KeyEvent.KEYCODE_DEL)
+        val confirm = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
+            event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+        val dismiss = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE ||
+            event.keyCode == KeyEvent.KEYCODE_DEL
         if (available.isNotEmpty() && (browserVisible || browse) &&
             (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)) {
             inputGeneration++
@@ -108,7 +108,8 @@ fun QuickChannelSwitcher(
                 if (event.action == KeyEvent.ACTION_UP) browsedId = null
                 true
             }
-            browserVisible && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT) -> true
+            browserVisible && (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) -> true
             else -> false
         }
     }
@@ -175,37 +176,21 @@ fun QuickChannelSwitcher(
                     fontSize = 13.sp, modifier = Modifier.align(Alignment.End))
                 LazyColumn(state = listState, modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(available, key = { _, channel -> channel.id }) { rowIndex, channel ->
-                        val highlighted = rowIndex == index
-                        val ambientColor = rememberChannelAmbientColor(channelLogoKey(channel), channel.logoUrl)
-                        val programs = programsByChannel[channel.id]
-                        val program = remember(programs, now) {
-                            programs?.firstOrNull { it.start <= now && it.end > now }
-                        }
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .semantics { selected = highlighted }
-                                .background(if (highlighted) TellyoColors.SurfaceElevated else Color.Transparent,
-                                    RoundedCornerShape(12.dp))
-                                .border(if (highlighted) 3.dp else 0.dp,
-                                    if (highlighted) TellyoColors.FocusRing else Color.Transparent,
-                                    RoundedCornerShape(12.dp))
-                                .clip(RoundedCornerShape(12.dp))
-                                .channelAmbient(ambientColor, highlighted, logoOnRight = false)
-                                .focusProperties { canFocus = false }
-                                .clickable {
-                                    browsedId = null
-                                    if (channel.id != playingChannelId) onSwitchChannel(channel.id)
-                                }
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            val timeRange = remember(program) {
-                                program?.let { "${it.start.channelTime()} – ${it.end.channelTime()}" }
-                            }
-                            ChannelBrowserRowContent(channel, program?.title, timeRange, channel.id == playingChannelId)
-                        }
+                    items(available, key = Channel::id) { channel ->
+                        // Keep the list content independent of the moving cursor.
+                        // Only the two rows changing highlight need to recompose.
+                        val highlighted by remember(channel.id) { derivedStateOf { browsedId == channel.id } }
+                        ChannelBrowserRow(
+                            channel = channel,
+                            programs = programsByChannel[channel.id],
+                            now = now,
+                            highlighted = highlighted,
+                            playing = channel.id == playingChannelId,
+                            onClick = {
+                                browsedId = null
+                                if (channel.id != playingChannelId) onSwitchChannel(channel.id)
+                            },
+                        )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -216,6 +201,41 @@ fun QuickChannelSwitcher(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChannelBrowserRow(
+    channel: Channel,
+    programs: List<Program>?,
+    now: Instant,
+    highlighted: Boolean,
+    playing: Boolean,
+    onClick: () -> Unit,
+) {
+    val ambientColor = rememberChannelAmbientColor(channelLogoKey(channel), channel.logoUrl)
+    val program = remember(programs, now) {
+        programs?.firstOrNull { it.start <= now && it.end > now }
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .semantics { selected = highlighted }
+            .then(if (highlighted) Modifier
+                .background(TellyoColors.SurfaceElevated, RoundedCornerShape(12.dp))
+                .border(3.dp, TellyoColors.FocusRing, RoundedCornerShape(12.dp))
+                else Modifier)
+            .clip(RoundedCornerShape(12.dp))
+            .channelAmbient(ambientColor, highlighted, logoOnRight = false)
+            .focusProperties { canFocus = false }
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val timeRange = remember(program) {
+            program?.let { "${it.start.channelTime()} – ${it.end.channelTime()}" }
+        }
+        ChannelBrowserRowContent(channel, program?.title, timeRange, playing)
     }
 }
 

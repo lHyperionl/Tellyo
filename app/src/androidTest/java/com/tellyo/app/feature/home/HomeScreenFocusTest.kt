@@ -111,6 +111,45 @@ class HomeScreenFocusTest {
     }
 
     @Test
+    fun quickBrowseKeepsSelectionImmediateAndDownEntersTheNewSchedule() {
+        val initial = loadedHomeState()
+        var state by mutableStateOf(initial.copy(
+            programsByChannel = initial.channels.associate { station ->
+                station.id to listOf(Program(station.id, station.id, "Show ${station.number}", null,
+                    initial.now.minusSeconds(30), initial.now.plusSeconds(600), null))
+            },
+        ))
+        var played: String? = null
+        composeRule.setContent {
+            TellyoTheme {
+                HomeScreen(state, onAction = {
+                    when (it) {
+                        is HomeAction.FocusFavorite -> state = state.copy(
+                            selectedChannelId = it.channelId, focusedFavoriteId = it.channelId,
+                        )
+                        is HomeAction.PlayChannel -> played = it.channelId
+                        else -> Unit
+                    }
+                })
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        repeat(2) {
+            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+            composeRule.mainClock.advanceTimeBy(48)
+        }
+        composeRule.onNodeWithContentDescription(":24, Show 3").assertIsFocused().assertIsSelected()
+        composeRule.onNodeWithContentDescription("Náhľad Jednotka").assertExists()
+        composeRule.onRoot().performKeyInput { pressKey(Key.Enter) }
+        composeRule.runOnIdle { check(played == StvrTvProvider.NEWS_24_ID) }
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onNodeWithContentDescription(":24: Show 3").assertIsFocused()
+        composeRule.onNodeWithContentDescription("Náhľad :24").assertExists()
+    }
+
+    @Test
     fun longProgrammeTitleKeepsSynopsisAndPlayablePreviewVisible() {
         assertHeroActionFits(fontScale = 1f)
     }

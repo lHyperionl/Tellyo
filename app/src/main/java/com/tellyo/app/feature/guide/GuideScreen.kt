@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,10 +36,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tellyo.app.core.model.Program
+import com.tellyo.app.feature.home.channelLogoKey
 import com.tellyo.app.core.ui.components.TellyoButton
 import com.tellyo.app.core.ui.components.TellyoFocusableSurface
 import com.tellyo.app.core.ui.components.TellyoFocusStyles
@@ -68,12 +69,20 @@ fun GuideScreen(
     val toolbarFocus = entryFocus ?: remember { FocusRequester() }
     val listState = rememberLazyListState()
     val windowEnd = state.windowStart.plus(Duration.ofHours(state.windowHours.toLong()))
-    val firstProgramRow = state.rows.indexOfFirst { row ->
-        row.programs.any { it.end > state.windowStart && it.start < windowEnd }
+    // Capture the entry request only once. Selecting a detail later must not scroll the grid.
+    val entryId = remember(state.windowStart) { state.focusedProgramId }
+    val (firstProgramRow, firstProgramId) = remember(state.rows, entryId, state.windowStart, windowEnd) {
+        var first: Pair<Int, String?> = -1 to null
+        state.rows.forEachIndexed { index, row ->
+            for (program in row.programs) {
+                if (program.end <= state.windowStart || program.start >= windowEnd) continue
+                if (program.id == entryId) return@remember index to program.id
+                if (first.first < 0) first = index to program.id
+                if (entryId == null) return@remember first
+            }
+        }
+        first
     }
-    val firstProgramId = state.rows.getOrNull(firstProgramRow)?.programs?.firstOrNull {
-        it.end > state.windowStart && it.start < windowEnd
-    }?.id
     LaunchedEffect(firstProgramId, autoFocusContent) {
         if (autoFocusContent) {
             if (firstProgramId != null) listState.scrollToItem(firstProgramRow)
@@ -103,20 +112,17 @@ fun GuideScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TellyoButton(
-                        text = "←",
-                        modifier = Modifier.width(52.dp),
+                        text = "−2 h",
                         onClick = { onAction(GuideAction.ShiftWindow(-2)) },
                     )
                     TellyoButton(
-                        text = "→",
-                        modifier = Modifier.width(52.dp),
+                        text = "+2 h",
                         onClick = { onAction(GuideAction.ShiftWindow(2)) },
                     )
                     TellyoButton(
                         text = "Obnoviť",
                         focusRequester = toolbarFocus,
-                        icon = TellyoIconType.INFO,
-                        modifier = Modifier.width(106.dp),
+                        icon = TellyoIconType.REFRESH,
                         onClick = { onAction(GuideAction.Refresh) },
                     )
                 }
@@ -125,7 +131,7 @@ fun GuideScreen(
             Text(
                 text = "Všetky kanály · ${formatDate(state.windowStart)}",
                 color = TellyoColors.TextSecondary,
-                fontSize = 14.sp,
+                fontSize = 18.sp,
             )
 
             if (state.error != null) {
@@ -172,7 +178,7 @@ private fun GuideGrid(
     BoxWithConstraints(
         modifier = modifier,
     ) {
-        val channelColumn = 170.dp
+        val channelColumn = if (LocalDensity.current.fontScale > 1.15f) 248.dp else 214.dp
         val timelineWidth = (maxWidth - channelColumn).coerceAtLeast(1.dp)
         val windowMinutes = state.windowHours * 60f
         val markerMinutes = Duration.between(state.windowStart, state.now).toMinutes().toFloat()
@@ -185,19 +191,26 @@ private fun GuideGrid(
                 state = state,
             )
             Box(modifier = Modifier.fillMaxSize()) {
+                // The time marker runs behind the cells so that it never crosses a title.
+                if (markerFraction in 0f..<1f) Box(
+                    modifier = Modifier
+                        .offset(x = channelColumn + timelineWidth * markerFraction)
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(TellyoColors.PrimaryBlue),
+                )
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    itemsIndexed(state.rows, key = { _, row -> row.channel.id }) { rowIndex, row ->
+                    itemsIndexed(state.rows, key = { _, row -> row.channel.id }) { _, row ->
                         GuideRow(
                             row = row,
                             channelColumn = channelColumn,
                             timelineWidth = timelineWidth,
                             windowStart = state.windowStart,
                             windowMinutes = windowMinutes,
-                            focusedProgramId = state.focusedProgramId,
                             firstProgramFocus = firstProgramFocus,
                             firstProgramId = firstProgramId,
                             now = state.now,
@@ -205,13 +218,11 @@ private fun GuideGrid(
                         )
                     }
                 }
-                if (markerFraction >= 0f && markerFraction < 1f) Box(
+                if (markerFraction in 0f..<1f) Box(
                     modifier = Modifier
-                        .offset(x = channelColumn + timelineWidth * markerFraction)
-                        .width(2.dp)
-                        .fillMaxHeight()
-                        .background(TellyoColors.PrimaryBlueBright)
-                        .zIndex(4f),
+                        .offset(x = channelColumn + timelineWidth * markerFraction - 4.dp)
+                        .size(10.dp)
+                        .background(TellyoColors.PrimaryBlue, RoundedCornerShape(50)),
                 )
             }
         }
@@ -227,10 +238,16 @@ private fun TimelineHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(29.dp),
+            .height(42.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(modifier = Modifier.width(channelColumn))
+        Text(
+            text = "Teraz  ${formatTime(state.now)}",
+            modifier = Modifier.width(channelColumn).padding(start = 12.dp),
+            color = TellyoColors.PrimaryBlueBright,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
         Box(modifier = Modifier.width(timelineWidth).fillMaxHeight()) {
             (0..state.windowHours).forEach { hourOffset ->
                 Text(
@@ -238,9 +255,9 @@ private fun TimelineHeader(
                     modifier = if (hourOffset == state.windowHours) Modifier.align(Alignment.CenterEnd) else Modifier
                         .offset(x = timelineWidth * (hourOffset.toFloat() / state.windowHours))
                         .align(Alignment.CenterStart),
-                    color = if (hourOffset == 0) TellyoColors.PrimaryBlueBright else TellyoColors.TextSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = if (hourOffset == 0) FontWeight.SemiBold else FontWeight.Normal,
+                    color = TellyoColors.TextSecondary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
                 )
             }
         }
@@ -254,7 +271,6 @@ private fun GuideRow(
     timelineWidth: Dp,
     windowStart: Instant,
     windowMinutes: Float,
-    focusedProgramId: String?,
     firstProgramFocus: FocusRequester,
     firstProgramId: String?,
     now: Instant,
@@ -263,7 +279,7 @@ private fun GuideRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp),
+            .height(72.dp),
     ) {
         Row(
             modifier = Modifier
@@ -275,30 +291,18 @@ private fun GuideRow(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             ChannelLogo(
-                logoKey = when (row.channel.id) {
-                    "stvr-jednotka" -> "stvr"
-                    "stvr-dvojka" -> "dvojka"
-                    "stvr-24" -> "24"
-                    "stvr-sport" -> "sport"
-                    "joj" -> "joj"
-                    "joj-plus" -> "joj-plus"
-                    "joj-krimi" -> "joj-krimi"
-                    "joj-24" -> "joj-24"
-                    "markiza" -> "markiza"
-                    "markiza-doma" -> "markiza-doma"
-                    "markiza-dajto" -> "markiza-dajto"
-                    "markiza-krimi" -> "markiza-krimi"
-                    "markiza-klasik" -> "markiza-klasik"
-                    "ta3" -> "ta3"
-                    else -> row.channel.shortName
-                },
+                logoKey = channelLogoKey(row.channel),
                 logoUrl = row.channel.logoUrl,
-                textSize = 28.sp,
+                modifier = Modifier.width(66.dp).height(36.dp),
+                textSize = 18.sp,
             )
             Text(
                 text = row.channel.name,
                 color = TellyoColors.TextPrimary,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
+                lineHeight = 19.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -309,7 +313,7 @@ private fun GuideRow(
                 .width(timelineWidth)
                 .fillMaxHeight(),
         ) {
-            row.programs.forEachIndexed { index, program ->
+            row.programs.forEach { program ->
                 val startMinutes = Duration.between(windowStart, program.start).toMillis() / 60_000f
                 val endMinutes = Duration.between(windowStart, program.end).toMillis() / 60_000f
                 val visibleStart = max(0f, startMinutes)
@@ -322,33 +326,37 @@ private fun GuideRow(
                         modifier = Modifier
                             .offset(x = x)
                             .width(width)
-                            .height(56.dp)
-                            .padding(horizontal = 1.dp),
+                            .fillMaxHeight()
+                            .padding(horizontal = if (width < 10.dp) 0.dp else 1.dp),
                         shape = RoundedCornerShape(7.dp),
-                        selected = isCurrent || focusedProgramId == program.id,
+                        selected = isCurrent,
                         focusRequester = if (program.id == firstProgramId) firstProgramFocus else null,
                         contentDescription = "${row.channel.name}: ${program.title}",
                         focusStyle = TellyoFocusStyles.FilledSelection,
                         onClick = { onAction(GuideAction.SelectProgram(program.id)) },
                     ) {
+                        val scale = LocalDensity.current.fontScale
                         Column(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         ) {
-                            if (width >= 58.dp) Text(
-                                text = if (width >= 110.dp) {
+                            if (width >= 58.dp * scale) Text(
+                                text = if (width >= 110.dp * scale) {
                                     "${formatTime(program.start)} - ${formatTime(program.end)}"
                                 } else formatTime(program.start),
                                 color = TellyoColors.TextSecondary,
-                                fontSize = 10.sp,
+                                fontSize = 13.sp,
+                                lineHeight = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = program.title,
                                 color = TellyoColors.TextPrimary,
-                                fontSize = 13.sp,
-                                maxLines = 2,
+                                fontSize = 16.sp,
+                                lineHeight = 19.sp,
+                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = if (scale > 1.15f || width < 100.dp) 1 else 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -402,11 +410,11 @@ private fun ProgramDetail(
                         TellyoButton(
                             text = "Otvoriť kanál",
                             icon = TellyoIconType.PLAY,
-                            modifier = Modifier.width(138.dp),
+                            primary = true,
                             focusRequester = openChannelFocus,
                             onClick = onOpenChannel,
                         )
-                        TellyoButton(text = "Zavrieť", modifier = Modifier.width(110.dp), onClick = onDismiss)
+                        TellyoButton(text = "Zavrieť", onClick = onDismiss)
                     }
                 }
             }

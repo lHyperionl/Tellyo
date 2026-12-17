@@ -29,6 +29,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.tellyo.app.TellyoApplication
 import com.tellyo.app.core.player.EmbedAdRequestFilter
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -116,6 +119,16 @@ fun OfficialEmbedPlayerScreen(
                         setAcceptThirdPartyCookies(playerWebView, true)
                     }
                     webChromeClient = WebChromeClient()
+                    // Install before navigation so the player can start as soon as its
+                    // controls mount, even while the rest of the live page is loading.
+                    val earlyJoj = if (Uri.parse(url).isJojPlayer() &&
+                        WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                    ) {
+                        WebViewCompat.addDocumentStartJavaScript(
+                            this, jojScript(), setOf("https://www.joj.sk", "https://media.joj.sk"),
+                        )
+                        true
+                    } else false
                     webViewClient = object : WebViewClient() {
                         // Installed before loadUrl: pre-roll requests are filtered
                         // during initialization, not after playback has started.
@@ -137,13 +150,13 @@ fun OfficialEmbedPlayerScreen(
 
                         override fun onPageCommitVisible(view: WebView, loadedUrl: String) {
                             super.onPageCommitVisible(view, loadedUrl)
-                            prepareOfficialPage(view, loadedUrl)
+                            prepareOfficialPage(view, loadedUrl, earlyJoj)
                             view.setHostActive(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
                         }
 
                         override fun onPageFinished(view: WebView, loadedUrl: String) {
                             super.onPageFinished(view, loadedUrl)
-                            prepareOfficialPage(view, loadedUrl)
+                            prepareOfficialPage(view, loadedUrl, earlyJoj)
                             view.setHostActive(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
                         }
 
@@ -253,7 +266,9 @@ private val EMBED_MEDIA_LIFECYCLE = """
     }
 """.trimIndent()
 
-private fun prepareOfficialPage(view: WebView, loadedUrl: String) {
+private fun WebView.jojScript() = (context.applicationContext as TellyoApplication).jojPlayerScript
+
+private fun prepareOfficialPage(view: WebView, loadedUrl: String, earlyJoj: Boolean) {
     val destination = Uri.parse(loadedUrl)
     if (destination.scheme != "https") return
     if (destination.host == "media.cms.markiza.sk" && destination.path?.startsWith("/embed/") == true) {
@@ -264,8 +279,7 @@ private fun prepareOfficialPage(view: WebView, loadedUrl: String) {
         view.evaluateJavascript(FIT_TA3_PLAYER, null)
     } else if (destination.isJojPlayer()) {
         view.requestFocus()
-        val script = view.context.assets.open("players/joj.js").bufferedReader().use { it.readText() }
-        view.evaluateJavascript(script, null)
+        if (!earlyJoj) view.evaluateJavascript(view.jojScript(), null)
     }
 }
 

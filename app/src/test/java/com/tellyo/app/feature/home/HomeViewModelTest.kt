@@ -410,6 +410,34 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun jojOpensBeforeLastChannelWriteCompletes() {
+        val gate = CompletableDeferred<Unit>()
+        val settings = FakeSettingsRepository().apply { writeGate = gate }
+        val channels = FakeChannelRepository()
+        val model = createViewModel(settings = settings, channels = channels)
+        model.onAction(HomeAction.PlayChannel("joj"))
+        assertEquals(PlaybackState.OfficialEmbed("https://example.com/joj"), model.uiState.value.playbackState)
+        assertEquals(null, settings.state.value.lastChannelId)
+        model.onHostStopped()
+        model.onHostStarted()
+        assertEquals(listOf("joj"), channels.resolvedChannelIds)
+        gate.complete(Unit)
+        assertEquals("joj", settings.state.value.lastChannelId)
+    }
+
+    @Test
+    fun rapidSwitchWhileSavingRemembersTheLatestPlayer() {
+        val gate = CompletableDeferred<Unit>()
+        val settings = FakeSettingsRepository().apply { writeGate = gate }
+        val model = createViewModel(settings = settings)
+        for (id in listOf("joj", "stvr1", "ta3")) model.onAction(HomeAction.PlayChannel(id))
+        assertEquals(PlaybackState.OfficialEmbed("https://example.com/ta3"), model.uiState.value.playbackState)
+        gate.complete(Unit)
+        assertEquals(listOf("joj", "ta3"), settings.writtenChannelIds)
+        assertEquals("ta3", settings.state.value.lastChannelId)
+    }
+
+    @Test
     fun settingsWriteFailureDoesNotPreventPlayback() {
         val settings = FakeSettingsRepository()
         settings.writeFailure = IOException("Disk full")
@@ -525,6 +553,7 @@ class HomeViewModelTest {
         val state = MutableStateFlow(TellyoSettings(lastChannelId = lastChannelId))
         val writtenChannelIds = mutableListOf<String>()
         var readGate: CompletableDeferred<Unit>? = null
+        var writeGate: CompletableDeferred<Unit>? = null
         var readStarted = false
         var readFailure: IOException? = null
         var writeFailure: IOException? = null
@@ -536,6 +565,7 @@ class HomeViewModelTest {
         }
 
         override suspend fun setLastChannel(id: String) {
+            writeGate?.await()
             writeFailure?.let { throw it }
             writtenChannelIds += id
             state.value = state.value.copy(lastChannelId = id)

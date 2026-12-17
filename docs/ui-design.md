@@ -1,35 +1,29 @@
 # Tellyo visual refresh
 
-## Audit and direction
+## TV identity
 
-This is a brand-preserving refresh of a native Android TV product. The supplied
-design-taste-frontend skill informs the audit, hierarchy and restraint; its web
-marketing layouts, image-generation requirements and dual-theme defaults do not
-apply to this dark TV shell. Compose Material remains the native foundation.
+The folded play symbol in `tellyo_mark.xml` identifies the app on the launcher
+and splash screen. The full wordmark in `tellyo_logo.xml` appears in the
+dashboard and player. Both use vector paths so the lettering and symbol
+scale together independently of the TV's text settings.
 
-The existing brand is dark navy with electric blue, a play mark and sans-serif
-wordmark. Navigation, Slovak copy, channel order, live programme metadata and the
-D-pad routes are retained. There is substantial existing working-tree development;
-this pass changes presentation on top of that work.
+The 16:9 launcher banner combines the wordmark with blue glass artwork.
+Home uses this texture behind broadcaster logos when programme artwork
+is missing. Programme photos come from the guide.
 
-The visual debt is repeated saturated blue selections, persistent hero borders,
-focus glows, uppercase section headings, cramped programme metadata and duplicated
-programme titles over artwork. Missing metadata also creates long repetitive labels.
+## Presentation rules (December 2026)
 
-Design variance: 5. Motion intensity: 3. Visual density: 5. Use charcoal/navy
-surfaces, one blue accent, bright outlines for actual remote focus, quiet selected
-states, sentence-case headings and measured spacing. Error/success colours and
-broadcaster logo colours remain semantic exceptions to the accent palette.
-
-## Presentation rules
-
-- Surfaces: low-contrast navy neutrals; no outer focus glow.
-- Focus: a bright 3 dp outline and a small scale change, disabled by reduced motion.
+- Surfaces use cool near-black and charcoal. The blue play mark, progress bars
+  and optional logo-derived channel colours retain Tellyo's identity.
+- Most controls use a bright 3 dp outline. The menu inverts the focused
+  row, and the preview highlights the play action. Reduced motion disables
+  scaling and menu transitions.
 - Selection: a quiet tinted fill; only the current remote target has the focus ring.
   Channel tiles use a persistent blue fill and 2 dp blue outline for the last
-  browsed channel, with a 4 dp pale outline and brighter fill while remotely focused.
+  browsed channel, with a 4 dp white outline and brighter fill while remotely focused.
   D-pad focus updates the browsed channel and hero preview without starting playback.
-- Corners: 16 dp hero, 12 dp channel tiles, 10 dp controls, 6 dp guide cells.
+- Corners use 16 dp for channels, 14 dp for programme
+  cards, 10 dp for controls and 7 dp for guide cells.
 - Artwork: actual programme imagery only. A broadcaster logo provides the fallback;
   never manufacture a show image or label an unknown programme as live.
   Fit thumbnails at their original aspect ratio, aligned to the right. Do not crop
@@ -37,16 +31,24 @@ broadcaster logo colours remain semantic exceptions to the accent palette.
 - Typography: native sans-serif; programme title leads, channel identity follows.
 - Loading/empty/error content: retain the existing data states and focus entry points.
 - TV sizing: retain the existing 1672 x 941 reference-density scaling and safe edges.
-- Guide: a three-hour home preview; the full guide preserves its existing time
-  window. Short programmes retain their real widths, omit metadata that cannot
-  fit and clip their labels instead of overlapping adjacent time slots.
+- Home uses a compact rail while browsing. Moving left into the menu reveals
+  its labels. Other screens keep the labels visible.
+- Home shows the selected channel's upcoming schedule. When no upcoming
+  programme is listed, the row also shows current programmes on other channels
+  in saved order. OK takes the viewer to that programme in the full guide.
+  Moving up to the channel and back down returns to the last browsed programme.
+- The guide keeps its six-hour window and shifts by two hours. Short programmes
+  keep their real widths and omit metadata that cannot fit. The time marker
+  runs behind the cells so programme titles stay legible.
+- Favourites use a filled heart for membership. Reordering starts on a key
+  press in the list, so releasing Right after entering from the sidebar is safe.
 - Enlarged text: the hero retains a two-line synopsis beneath the title and time.
   The extra information button is removed; the preview itself opens playback.
   Channel tiles omit their secondary time label to keep controls legible.
-- Icons: official Compose Material outlined controls; preserve the existing brand
-  mark independently of the control icon family.
+- Icons use Compose Material outlines with filled play and favourite symbols.
+  The existing brand mark remains independent of the control icons.
 
-## Validation
+## Earlier validation (October 2026)
 
 The working-tree unit suite passed all 43 tests. Existing Home/Guide/Settings
 D-pad coverage and new hero bounds checks passed all 13 tests on the API 34 TV emulator. The

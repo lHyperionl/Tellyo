@@ -1,5 +1,5 @@
 param(
-    [string]$AvdName = 'Tellyo_TV_API34',
+    [string]$AvdName = 'Tellyo_TV_API36',
     [string]$SdkDirectory = ''
 )
 

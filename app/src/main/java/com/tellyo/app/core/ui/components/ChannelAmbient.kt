@@ -24,17 +24,14 @@ private val neutralAmbient = Color(0xFF8B9BAD)
 /** Uses the same remote artwork and bundled fallback as ChannelLogo, off the UI thread. */
 @Composable
 fun rememberChannelAmbientColor(logoKey: String, logoUrl: String?): Color? {
-    val enabled = LocalTellyoAmbientChannelColors.current
-    val context = LocalContext.current
+    if (!LocalTellyoAmbientChannelColors.current) return null
     val fallback = bundledChannelLogo(logoKey)
-    val source = logoUrl?.takeIf { it.isNotBlank() } ?: fallback
-    val color by produceState<Color?>(null, enabled, source, fallback) {
+    val source = logoUrl?.takeIf { it.isNotBlank() } ?: fallback ?: return neutralAmbient
+    // Re-entering the viewport should not launch work or flash a neutral card.
+    ambientColorCache.get(source)?.let { return it }
+    val context = LocalContext.current
+    val color by produceState<Color?>(null, source, fallback) {
         value = null
-        if (!enabled) return@produceState
-        if (source == null) {
-            value = neutralAmbient
-            return@produceState
-        }
         value = withContext(Dispatchers.IO) {
             suspend fun load(model: Any): Color? {
                 ambientColorCache.get(model)?.let { return it }
@@ -55,10 +52,10 @@ fun rememberChannelAmbientColor(logoKey: String, logoUrl: String?): Color? {
                     null // A failed image must never interrupt channel browsing.
                 }
             }
-            load(source) ?: fallback?.let { load(it) } ?: neutralAmbient
+            load(source) ?: fallback?.takeIf { it != source }?.let { load(it) } ?: neutralAmbient
         }
     }
-    return if (enabled) color else null
+    return color
 }
 
 /** Draw before text; the stronger wash follows focus without loading the image again. */

@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tellyo.app.BuildConfig
 import com.tellyo.app.core.model.VideoQualityPreference
 import com.tellyo.app.core.ui.components.SectionHeading
 import com.tellyo.app.core.ui.components.TellyoButton
@@ -60,22 +62,19 @@ fun SettingsScreen(
             .padding(top = 8.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text(
-            text = "Nastavenia",
-            color = TellyoColors.TextPrimary,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = "Prispôsobte si správanie aplikácie Tellyo",
-            color = TellyoColors.TextSecondary,
-            fontSize = 16.sp,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Nastavenia", color = TellyoColors.TextPrimary, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+            Text("Tellyo ${BuildConfig.VERSION_NAME}", color = TellyoColors.TextMuted, fontSize = 17.sp)
+        }
 
         SectionHeading(text = "Vzhľad a ovládanie")
         SettingsToggleRow(
             title = "Obmedziť animácie",
-            description = "Vypne zväčšenie a zrýchli prechody pri ovládaní diaľkovým ovládačom.",
+            description = "Vypne zväčšovanie a prechody pri pohybe ovládačom.",
             enabled = state.reduceMotion,
             focusRequester = motionFocus,
             navigationFocus = navigationFocus,
@@ -85,7 +84,7 @@ fun SettingsScreen(
 
         SettingsToggleRow(
             title = "Ambientné farby kanálov",
-            description = "Farby loga na kartách Domov a v zozname kanálov počas prehrávania.",
+            description = "Použije farby loga na kartách kanálov a pri prepínaní počas prehrávania.",
             enabled = state.ambientChannelColors,
             focusRequester = ambientFocus,
             navigationFocus = navigationFocus,
@@ -126,20 +125,11 @@ fun SettingsScreen(
             text = "Obnoviť predvolené nastavenia",
             icon = TellyoIconType.SETTINGS,
             focusRequester = resetFocus,
-            modifier = Modifier
-                .width(280.dp)
-                .focusProperties {
-                    left = navigationFocus
-                    up = adFilterFocus
-                },
+            modifier = Modifier.focusProperties {
+                left = navigationFocus
+                up = adFilterFocus
+            },
             onClick = { onAction(SettingsAction.Reset) },
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "Tellyo 0.1.0",
-            color = TellyoColors.TextMuted,
-            fontSize = 14.sp,
         )
     }
 }
@@ -158,7 +148,7 @@ private fun SettingsChoiceRow(
     TellyoFocusableSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(78.dp)
+            .heightIn(min = 88.dp)
             .focusProperties {
                 left = navigationFocus
                 up = upFocus
@@ -172,21 +162,18 @@ private fun SettingsChoiceRow(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = title, color = TellyoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                Text(text = description, color = TellyoColors.TextSecondary, fontSize = 14.sp)
+            Column(Modifier.weight(1f).padding(end = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(text = title, color = TellyoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Text(text = description, color = TellyoColors.TextSecondary, fontSize = 16.sp)
             }
-            Box(
-                modifier = Modifier
-                    .background(TellyoColors.SurfaceSecondary, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-            ) {
-                Text(text = value, color = TellyoColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = value, color = TellyoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                TellyoIcon(TellyoIconType.REFRESH, Modifier.size(22.dp), tint = TellyoColors.TextSecondary)
             }
         }
     }
@@ -206,7 +193,7 @@ private fun SettingsToggleRow(
     TellyoFocusableSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(78.dp)
+            .heightIn(min = 88.dp)
             .focusProperties {
                 left = navigationFocus
                 upFocus?.let { up = it }
@@ -220,19 +207,19 @@ private fun SettingsToggleRow(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f).padding(end = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = title,
                     color = TellyoColors.TextPrimary,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Medium,
                 )
-                Text(text = description, color = TellyoColors.TextSecondary, fontSize = 14.sp)
+                Text(text = description, color = TellyoColors.TextSecondary, fontSize = 16.sp)
             }
             SettingIndicator(enabled = enabled)
         }
@@ -256,29 +243,28 @@ private fun SettingsInfoRow(
         TellyoIcon(icon = icon, tint = TellyoColors.TextSecondary, modifier = Modifier.width(28.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(text = title, color = TellyoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(text = description, color = TellyoColors.TextSecondary, fontSize = 14.sp)
+            Text(text = description, color = TellyoColors.TextSecondary, fontSize = 16.sp)
         }
     }
 }
 
 @Composable
 private fun SettingIndicator(enabled: Boolean) {
-    Box(
-        modifier = Modifier
-            .width(84.dp)
-            .height(36.dp)
-            .background(
-                if (enabled) TellyoColors.PrimaryBlue else TellyoColors.SurfaceSecondary,
-                RoundedCornerShape(18.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
-            text = if (enabled) "ZAP" else "VYP",
-            color = if (enabled) TellyoColors.BackgroundPrimary else TellyoColors.TextPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            text = if (enabled) "Zapnuté" else "Vypnuté",
+            color = if (enabled) TellyoColors.TextPrimary else TellyoColors.TextSecondary,
+            fontSize = 17.sp,
         )
+        Box(
+            modifier = Modifier
+                .size(width = 54.dp, height = 30.dp)
+                .background(if (enabled) TellyoColors.PrimaryBlue else TellyoColors.TextMuted, RoundedCornerShape(50))
+                .padding(4.dp),
+            contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Spacer(Modifier.size(22.dp).background(TellyoColors.BackgroundPrimary, RoundedCornerShape(50)))
+        }
     }
 }
 
@@ -292,6 +278,6 @@ private val VideoQualityPreference.label: String
 private val VideoQualityPreference.description: String
     get() = when (this) {
         VideoQualityPreference.AUTO -> "Prispôsobí kvalitu pripojeniu (odporúčané)."
-        VideoQualityPreference.HIGH -> "Preferuje najvyššiu dostupnú kvalitu; môže viac bufferovať."
+        VideoQualityPreference.HIGH -> "Preferuje najvyššiu dostupnú kvalitu. Načítanie môže trvať dlhšie."
         VideoQualityPreference.STABLE -> "Uprednostní plynulosť pri slabšom pripojení."
     }

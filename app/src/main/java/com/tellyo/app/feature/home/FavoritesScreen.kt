@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,11 +74,14 @@ fun FavoritesScreen(
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            text = "Enter pridá alebo odstráni kanál · šípky doľava/doprava menia poradie",
+            text = "Tlačidlom OK pridáte alebo odoberiete kanál. Šípkami doľava a doprava zmeníte poradie.",
             color = TellyoColors.TextSecondary,
-            fontSize = 16.sp,
+            fontSize = 18.sp,
         )
-        SectionHeading(text = "Kanály")
+        SectionHeading(text = "Kanály", trailing = {
+            val count = orderedChannels.count { it.id in favoriteSettings.channelIds }
+            Text("V obľúbených  ·  $count / ${orderedChannels.size}", color = TellyoColors.TextSecondary, fontSize = 17.sp)
+        })
 
         LazyColumn(
             modifier = Modifier
@@ -85,7 +94,7 @@ fun FavoritesScreen(
                 TellyoFocusableSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(65.dp)
+                        .height(72.dp)
                         .focusProperties {
                             left = navigationFocus
                             if (index == 1) up = entryFocus
@@ -93,25 +102,24 @@ fun FavoritesScreen(
                     focusRequester = if (index == 0) entryFocus else null,
                     shape = RoundedCornerShape(10.dp),
                     // Membership is communicated by the right-hand status;
-                    // reserve the blue border for the one remotely focused row.
+                    // reserve the bright border for the one remotely focused row.
                     selected = false,
                     contentDescription = "${channel.name}: ${if (isFavorite) "v obľúbených" else "nie je v obľúbených"}",
                     focusStyle = TellyoFocusStyles.Standard,
                     onKeyInput = { key, type ->
-                        if (type != KeyEventType.KeyUp || !isFavorite) {
-                            false
-                        } else {
-                            when (key) {
-                                Key.DirectionLeft -> {
-                                    onMove(channel.id, -1)
-                                    true
-                                }
-                                Key.DirectionRight -> {
-                                    onMove(channel.id, 1)
-                                    true
-                                }
-                                else -> false
+                        // Right from the sidebar delivers its key-up to this row.
+                        // Only reorder on a press that started inside the list.
+                        when {
+                            type != KeyEventType.KeyDown || !isFavorite -> false
+                            key == Key.DirectionLeft && index > 0 -> {
+                                onMove(channel.id, -1)
+                                true
                             }
+                            key == Key.DirectionRight -> {
+                                onMove(channel.id, 1)
+                                true
+                            }
+                            else -> false
                         }
                     },
                     onClick = { onToggle(channel.id) },
@@ -125,27 +133,31 @@ fun FavoritesScreen(
                         ChannelLogo(
                             logoKey = channelLogoKey(channel),
                             logoUrl = channel.logoUrl,
-                            textSize = 32.sp,
+                            textSize = 20.sp,
+                            modifier = Modifier.width(102.dp).height(36.dp),
                         )
                         Spacer(modifier = Modifier.width(18.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${channel.number}.  ${channel.name}",
                                 color = TellyoColors.TextPrimary,
-                                fontSize = 18.sp,
+                                fontSize = 20.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Medium,
                             )
                             Text(
                                 text = channel.providerId.uppercase(),
                                 color = TellyoColors.TextSecondary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
+                                lineHeight = 17.sp,
                             )
                         }
-                        Text(
-                            text = if (isFavorite) "PRIDANÝ" else "PRIDAŤ",
-                            color = if (isFavorite) TellyoColors.PrimaryBlueBright else TellyoColors.TextMuted,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                            modifier = Modifier.size(26.dp),
+                            tint = if (isFavorite) TellyoColors.PrimaryBlueBright else TellyoColors.TextMuted,
                         )
                     }
                 }

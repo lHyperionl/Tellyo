@@ -3,7 +3,6 @@ package com.tellyo.app.core.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Search
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,8 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -79,6 +80,7 @@ enum class TellyoIcon {
     GUIDE,
     FAVORITES,
     SEARCH,
+    REFRESH,
     SETTINGS,
     INFO,
     SIGNAL,
@@ -105,10 +107,10 @@ object TellyoFocusStyles {
 
     val Channel = TellyoFocusStyle(
         selectedBackground = TellyoColors.PrimaryBlueDark,
-        focusedBackground = Color(0xFF2B4F73),
+        focusedBackground = TellyoColors.SurfaceElevated,
         selectedBorder = TellyoColors.PrimaryBlue,
         focusedBorder = TellyoColors.FocusRing,
-        focusedScale = 1.025f,
+        focusedScale = 1.035f,
         selectedBorderWidth = 2.dp,
         focusedBorderWidth = 4.dp,
     )
@@ -116,7 +118,7 @@ object TellyoFocusStyles {
     val Navigation = TellyoFocusStyle(
         idleBackground = Color.Transparent,
         selectedBackground = TellyoColors.SurfaceSecondary,
-        focusedBackground = TellyoColors.PrimaryBlueDark,
+        focusedBackground = TellyoColors.TextPrimary,
         idleBorder = Color.Transparent,
         selectedBorder = Color.Transparent,
         focusedBorder = TellyoColors.FocusRing,
@@ -133,8 +135,9 @@ object TellyoFocusStyles {
 
     // Large imagery and tightly aligned guide cells must not grow over neighbours.
     val Hero = TellyoFocusStyle(
-        idleBackground = TellyoColors.SurfacePrimary,
-        focusedBackground = TellyoColors.SurfacePrimary,
+        idleBackground = Color.Transparent,
+        focusedBackground = Color.Transparent,
+        focusedBorder = Color.Transparent,
         focusedScale = 1f,
     )
 
@@ -148,38 +151,19 @@ object TellyoFocusStyles {
 @Composable
 fun TellyoLogo(
     modifier: Modifier = Modifier,
-    iconSize: Dp = 30.dp,
-    textSize: androidx.compose.ui.unit.TextUnit = 30.sp,
+    width: Dp = 168.dp,
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TellyoBrandMark(modifier = Modifier.size(iconSize))
-        Row {
-            Text(
-                text = "Telly",
-                color = TellyoColors.TextPrimary,
-                fontSize = textSize,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-1).sp,
-            )
-            Text(
-                text = "o",
-                color = TellyoColors.BrandBlue,
-                fontSize = textSize,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-1).sp,
-            )
-        }
-    }
+    Image(
+        painter = painterResource(com.tellyo.app.R.drawable.tellyo_logo),
+        contentDescription = "Tellyo",
+        modifier = modifier.size(width, width * (94f / 334f)),
+    )
 }
 
 @Composable
 fun TellyoIcon(
     icon: TellyoIcon,
-    modifier: Modifier = Modifier.size(28.dp),
+    modifier: Modifier = Modifier,
     tint: Color = TellyoColors.TextPrimary,
     contentDescription: String? = null,
 ) {
@@ -188,6 +172,7 @@ fun TellyoIcon(
         TellyoIcon.LIVE_TV -> Icons.Outlined.LiveTv
         TellyoIcon.GUIDE -> Icons.AutoMirrored.Outlined.List
         TellyoIcon.FAVORITES -> Icons.Outlined.FavoriteBorder
+        TellyoIcon.REFRESH -> Icons.Outlined.Refresh
         TellyoIcon.SEARCH -> Icons.Outlined.Search
         TellyoIcon.SETTINGS -> Icons.Outlined.Settings
         TellyoIcon.INFO -> Icons.Outlined.Info
@@ -195,24 +180,11 @@ fun TellyoIcon(
         TellyoIcon.CHEVRON_RIGHT -> Icons.AutoMirrored.Outlined.KeyboardArrowRight
         TellyoIcon.CHEVRON_UP -> Icons.Outlined.KeyboardArrowUp
         TellyoIcon.CHEVRON_DOWN -> Icons.Outlined.KeyboardArrowDown
-        TellyoIcon.PLAY -> Icons.Outlined.PlayArrow
+        TellyoIcon.PLAY -> Icons.Filled.PlayArrow
     }
-    Icon(imageVector = image, contentDescription = contentDescription, modifier = modifier, tint = tint)
+    Icon(imageVector = image, contentDescription = contentDescription, modifier = modifier.size(28.dp), tint = tint)
 }
 
-// Preserve the supplied brand mark independently of the Material control icons.
-@Composable
-private fun TellyoBrandMark(modifier: Modifier) {
-    Canvas(modifier = modifier) {
-        val path = Path().apply {
-            moveTo(size.width * 0.28f, size.height * 0.16f)
-            lineTo(size.width * 0.80f, size.height * 0.50f)
-            lineTo(size.width * 0.28f, size.height * 0.84f)
-            close()
-        }
-        drawPath(path, color = TellyoColors.BrandBlue)
-    }
-}
 @Composable
 fun TellyoFocusableSurface(
     modifier: Modifier = Modifier,
@@ -228,7 +200,7 @@ fun TellyoFocusableSurface(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val reduceMotion = LocalTellyoReduceMotion.current
-    val focusAnimationDuration = if (reduceMotion) 0 else 180
+    val focusAnimationDuration = if (reduceMotion) 0 else 130
     val scale by animateFloatAsState(
         targetValue = if (isFocused && !reduceMotion) focusStyle.focusedScale else 1f,
         animationSpec = tween(durationMillis = focusAnimationDuration),
@@ -331,7 +303,8 @@ fun TellyoButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             icon?.let { TellyoIcon(it, tint = TellyoColors.TextSecondary, modifier = Modifier.size(20.dp)) }
-            Text(text = text, color = TellyoColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(text = text, color = if (enabled) TellyoColors.TextPrimary else TellyoColors.TextMuted,
+                fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -349,8 +322,12 @@ fun SectionHeading(
     ) {
         Text(
             text = text,
+            modifier = Modifier.weight(1f).padding(end = 16.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             color = TellyoColors.TextPrimary,
-            fontSize = 21.sp,
+            fontSize = 25.sp,
+            lineHeight = 31.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.2).sp,
         )
@@ -362,16 +339,17 @@ fun SectionHeading(
 fun LiveBadge(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .background(TellyoColors.Live, RoundedCornerShape(4.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .background(TellyoColors.Live, RoundedCornerShape(6.dp))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = "NAŽIVO",
             color = TellyoColors.TextPrimary,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
+            letterSpacing = 0.3.sp,
         )
     }
 }
@@ -397,6 +375,13 @@ fun TellyoProgressBar(
     }
 }
 
+// Keep the original alpha and Markíza's yellow wave while lifting the dark
+// inks for display directly on the same surfaces as the other wordmarks.
+private val markizaOnDark = ColorFilter.colorMatrix(
+    ColorMatrix().apply { setToScale(5f, 2.6f, 1.45f, 1f) },
+)
+private val krimiOnDark = ColorFilter.tint(Color(0xFFFF6868))
+
 @Composable
 fun ChannelLogo(
     logoKey: String,
@@ -404,6 +389,7 @@ fun ChannelLogo(
     large: Boolean = false,
     textSize: TextUnit? = null,
     logoUrl: String? = null,
+    alignment: Alignment = Alignment.Center,
 ) {
     val (label, color) = when (logoKey) {
         "stvr" -> ":1" to Color(0xFFFF1D55)
@@ -411,11 +397,11 @@ fun ChannelLogo(
         "joj-plus" -> "JOJ+" to Color(0xFFE3273E)
         "joj-krimi" -> "KRIMI" to Color(0xFFE3273E)
         "joj-24" -> "JOJ24" to Color(0xFFE3273E)
-        "markiza" -> "M" to Color(0xFFE4236B)
-        "markiza-doma" -> "DOMA" to Color(0xFFE4236B)
-        "markiza-dajto" -> "DAJTO" to Color(0xFF36A7E8)
-        "markiza-krimi" -> "KRIMI" to Color(0xFFEF4444)
-        "markiza-klasik" -> "KLASIK" to Color(0xFFF3B33D)
+        "markiza" -> "Markíza" to Color(0xFF0E3BAF)
+        "markiza-doma" -> "Doma" to Color(0xFFFABA4D)
+        "markiza-dajto" -> "Dajto" to Color(0xFF06E82F)
+        "markiza-krimi" -> "Markíza Krimi" to Color(0xFF640B00)
+        "markiza-klasik" -> "Markíza Klasik" to Color(0xFFF18107)
         "ta3" -> "ta3" to Color(0xFFF7F9FC)
         "24" -> ":24" to Color(0xFFE02B7B)
         "dvojka" -> ":2" to Color(0xFF14B8B7)
@@ -429,11 +415,18 @@ fun ChannelLogo(
     val bundledLogo = bundledChannelLogo(logoKey)
     val fallback: @Composable () -> Unit = {
         if (bundledLogo != null) {
-            Image(
-                painter = painterResource(bundledLogo),
+            val painter = bundledLogoPainter(bundledLogo)
+            if (painter == null) Spacer(imageModifier) else Image(
+                painter = painter,
                 contentDescription = "$label logo",
                 contentScale = ContentScale.Fit,
+                alignment = alignment,
                 modifier = imageModifier,
+                colorFilter = when (logoKey) {
+                    "markiza" -> markizaOnDark
+                    "markiza-krimi" -> krimiOnDark
+                    else -> null
+                },
             )
         } else {
             Text(
@@ -459,6 +452,7 @@ fun ChannelLogo(
                 model = logoUrl,
                 contentDescription = "$label logo",
                 contentScale = ContentScale.Fit,
+                alignment = alignment,
                 modifier = imageModifier,
                 onState = { showFallback = it !is AsyncImagePainter.State.Success },
             )

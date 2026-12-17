@@ -99,3 +99,21 @@ failure before any tasks ran. The earlier live-player results above predate
 this change; repeat them on a connected device before claiming a measured
 end-to-end improvement. Broadcaster page loading, source setup, account access,
 advertising and media buffering still contribute to total startup time.
+
+## Dashboard startup follow-up (December 2026)
+
+After the first activity frame, Tellyo prepares the background portion of
+WebView startup and caches the JOJ adapter. Browsing does not load a web page.
+Opening an embed can proceed while the last channel is saved. WebViews with
+document-start support install the adapter when the live page body appears.
+Older versions retain the page commit and finish callbacks.
+
+The adapter checks Play every 500 ms for the first four seconds, then every
+second within the existing 30-second window. With the fixture ready at 2.1 s,
+the first accepted click moved from 3.0 s to 2.5 s. All 13 checks in
+`node --test scripts/test-joj-startup.mjs` passed. JOJ 24 keeps its own autoplay.
+
+The TV emulator did not boot during this run. For device measurements, the
+opt-in commands above log `TellyoEmbedTiming` from the PlayChannel action to
+either the sign-in gate or confirmed audible live playback. These times include
+any consent steps. The live test also saves `openToConfirmedLiveMs` per channel.

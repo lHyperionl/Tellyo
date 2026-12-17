@@ -75,7 +75,7 @@ fun DiagnosticsScreen(
                 valueColor = if (state.networkStatus == NetworkStatus.Available) {
                     TellyoColors.Success
                 } else {
-                    TellyoColors.Live
+                    TellyoColors.ErrorText
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -89,7 +89,7 @@ fun DiagnosticsScreen(
                 title = "EPG",
                 value = epgLabel(state),
                 valueColor = when (state.epgStatus) {
-                    EpgRefreshStatus.Failed -> TellyoColors.Live
+                    EpgRefreshStatus.Failed -> TellyoColors.ErrorText
                     EpgRefreshStatus.Updated -> TellyoColors.Success
                     else -> TellyoColors.PrimaryBlueBright
                 },
@@ -106,7 +106,7 @@ fun DiagnosticsScreen(
                 Modifier.weight(1f),
             )
             TelemetryCard(
-                "Bitrate",
+                "Dátový tok",
                 state.playbackTelemetry.effectiveBitrate.bitrateLabel(),
                 Modifier.weight(1f),
             )
@@ -121,7 +121,7 @@ fun DiagnosticsScreen(
                 Modifier.weight(1f),
             )
             TelemetryCard(
-                "Live offset",
+                "Oneskorenie",
                 state.playbackTelemetry.liveOffsetMillis.secondsLabel(),
                 Modifier.weight(1f),
             )
@@ -134,7 +134,6 @@ fun DiagnosticsScreen(
                 icon = TellyoIconType.SIGNAL,
                 focusRequester = checkFocus,
                 modifier = Modifier
-                    .width(190.dp)
                     .focusProperties { right = epgFocus },
                 onClick = { onAction(DiagnosticsAction.CheckChannels) },
             )
@@ -144,7 +143,6 @@ fun DiagnosticsScreen(
                 icon = TellyoIconType.GUIDE,
                 focusRequester = epgFocus,
                 modifier = Modifier
-                    .width(150.dp)
                     .focusProperties { left = checkFocus },
                 onClick = { onAction(DiagnosticsAction.RefreshEpg) },
             )
@@ -173,7 +171,7 @@ fun DiagnosticsScreen(
         }
 
         state.epgDetail?.let { detail ->
-            Text(text = detail, color = TellyoColors.Live, fontSize = 14.sp)
+            Text(text = detail, color = TellyoColors.ErrorText, fontSize = 14.sp)
         }
     }
 }
@@ -190,11 +188,11 @@ private fun TelemetryCard(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Text(text = title, color = TellyoColors.TextSecondary, fontSize = 11.sp, maxLines = 1)
+        Text(text = title, color = TellyoColors.TextSecondary, fontSize = 14.sp, maxLines = 1)
         Text(
             text = value,
-            color = TellyoColors.PrimaryBlueBright,
-            fontSize = 15.sp,
+            color = TellyoColors.TextPrimary,
+            fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
@@ -226,25 +224,24 @@ private fun ChannelHealthRow(health: ChannelHealth) {
         ChannelCheckStatus.Checking -> "Testujem…" to TellyoColors.PrimaryBlueBright
         ChannelCheckStatus.Ok -> "OK" to TellyoColors.Success
         ChannelCheckStatus.External -> "Oficiálny web" to TellyoColors.Warning
-        ChannelCheckStatus.Failed -> "Chyba" to TellyoColors.Live
+        ChannelCheckStatus.Failed -> "Chyba" to TellyoColors.ErrorText
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .background(TellyoColors.SurfacePrimary, RoundedCornerShape(8.dp))
+            .height(54.dp)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "${health.channel.number}  ${health.channel.name}",
             color = TellyoColors.TextPrimary,
-            fontSize = 16.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         health.durationMillis?.let {
-            Text(text = "${it} ms", color = TellyoColors.TextSecondary, fontSize = 13.sp)
+            Text(text = "${it} ms", color = TellyoColors.TextSecondary, fontSize = 15.sp)
             Spacer(modifier = Modifier.width(14.dp))
         }
         Text(text = statusText, color = statusColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -252,9 +249,9 @@ private fun ChannelHealthRow(health: ChannelHealth) {
 }
 
 private fun playbackLabel(state: PlaybackState): String = when (state) {
-    PlaybackState.Idle -> "Idle"
-    PlaybackState.Resolving -> "Resolving"
-    PlaybackState.Buffering -> "Buffering"
+    PlaybackState.Idle -> "Neaktívny"
+    PlaybackState.Resolving -> "Vyhľadávam zdroj"
+    PlaybackState.Buffering -> "Načítavam"
     is PlaybackState.Playing -> "Prehráva sa"
     is PlaybackState.Paused -> "Pozastavené"
     PlaybackState.Retrying -> "Opakujem"

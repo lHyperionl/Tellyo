@@ -1,9 +1,22 @@
 // Fit JOJ's own players and expose their existing controls to a TV remote.
 // Sources, advertisements, consent and account checks remain broadcaster-owned.
-(function () {
-    if (window.__tellyoJojInstalled) return;
-    window.__tellyoJojInstalled = true;
+(function install() {
     const embedded = location.host === 'media.joj.sk';
+    if (window !== window.top || !(embedded ? location.pathname.startsWith('/embed/') :
+        location.host === 'www.joj.sk' && location.pathname.startsWith('/live/'))) return;
+    if (window.__tellyoJojInstalled) return;
+    // At document start even <html> can be missing. Don't wait for page load,
+    // and don't mark the adapter installed until the player can be observed.
+    if (!document.head || !document.body) {
+        const observer = new MutationObserver(function () {
+            if (!document.head || !document.body) return;
+            observer.disconnect();
+            install();
+        });
+        observer.observe(document, {childList:true, subtree:true});
+        return;
+    }
+    window.__tellyoJojInstalled = true;
     const style = document.createElement('style');
     style.id = 'tellyo-joj-fit';
     style.textContent = 'html,body{margin:0!important;overflow:hidden!important;background:black!important;}' +
@@ -46,7 +59,7 @@
     }
     let consentSelection = 'didomi-notice-disagree-button';
     let startupFinished = embedded;
-    let startupDeadline = null;
+    let firstAttemptAt = null;
     let nextStartAt = 0;
     function activate(element) {
         // Tivio binds its action to the icon inside the titled container.
@@ -77,7 +90,7 @@
         }
         if (!startupFinished) {
             const now = Date.now();
-            if (startupDeadline !== null && now >= startupDeadline) {
+            if (firstAttemptAt !== null && now - firstAttemptAt >= 30000) {
                 startupFinished = true;
                 return;
             }
@@ -94,8 +107,9 @@
             // setup. Retry promptly within a 30-second window, but only while
             // its visible Play control remains available and media is paused.
             if (visible(play) && now >= nextStartAt) {
-                if (startupDeadline === null) startupDeadline = now + 30000;
-                nextStartAt = now + 1000;
+                if (firstAttemptAt === null) firstAttemptAt = now;
+                // Check more promptly during initial source setup, then back off.
+                nextStartAt = now + (now - firstAttemptAt < 4000 ? 500 : 1000);
                 activate(play);
             }
         }

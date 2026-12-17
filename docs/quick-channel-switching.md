@@ -1,5 +1,36 @@
 # Quick channel switching
 
+## Measuring channel scrolling
+
+Run the optional local benchmark from the repository root with JDK 17 or newer.
+
+```powershell
+.\gradlew.bat -I scripts/channel-scroll.gradle :app:testDebugUnitTest --tests "*ChannelScrollBenchmark" --rerun
+```
+
+The API 34 Robolectric fixture uses 100 channels, 4,800 programmes and a
+1280 × 720 display. Each pass moves forward 24 channels and back 24, checking
+the selection at both ends. The dashboard receives complete presses 130 ms
+apart. The player list receives key-down events 80 ms apart. Both use a
+controlled clock. The printed times measure host work including test
+synchronization. They cannot establish dropped frames or TV input latency.
+
+In the December 2026 comparison, total host time in milliseconds was as follows.
+
+| Screen | First pass before → after | Three subsequent passes combined before → after | Repeat run after changes, first / subsequent |
+| --- | ---: | ---: | ---: |
+| Home | 2,109 → 1,254 | 2,601 → 1,834 | 1,475 / 1,960 |
+| Player channel list | 323 → 329 | 604 → 677 | 365 / 716 |
+
+Home updates focus, selection and playback actions immediately. A 160 ms pause
+in browsing allows the programme strip and preview to update. Up and Down
+apply the current channel immediately. The player list showed mixed results.
+Its last pass improved from 203 to 182 ms, but its slowest keypresses varied
+and the three subsequent passes took longer in aggregate. Check on a TV
+with active playback before drawing conclusions about the remaining stalls.
+
+## Controls
+
 The fullscreen player has a full-height right-hand channel rail, flush with the
 top, right and bottom screen edges. Its left edge fades from transparent into
 navy over the playing stream. The channel content retains safe inset spacing

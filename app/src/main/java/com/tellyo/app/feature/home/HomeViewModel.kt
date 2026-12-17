@@ -23,6 +23,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel as CoroutineChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,6 +101,7 @@ class HomeViewModel @Inject constructor(
     private var playbackResolutionJob: Job? = null
     private var activeChannelId: String? = null
     private var lastRememberedChannelId: String? = null
+    private val playedChannels = CoroutineChannel<String>(CoroutineChannel.CONFLATED)
     private var automaticStreamRefreshAttempts = 0
     private var hostActive = true
     private var resumeResolution = false
@@ -107,6 +109,11 @@ class HomeViewModel @Inject constructor(
     private var playbackActiveBeforeHostStop = false
 
     init {
+        // A slow preferences write must neither delay the next player nor make
+        // an already open embed look like an unfinished resolution on resume.
+        viewModelScope.launch {
+            for (id in playedChannels) rememberPlayedChannel(id)
+        }
         viewModelScope.launch {
             clock.now.collect { now -> _uiState.update { it.copy(now = now) } }
         }
@@ -117,7 +124,7 @@ class HomeViewModel @Inject constructor(
                     scheduleStreamRefresh()
                 }
                 if (playbackState is PlaybackState.Playing && playbackState.channelId == activeChannelId) {
-                    rememberPlayedChannel(playbackState.channelId)
+                    playedChannels.trySend(playbackState.channelId)
                 }
             }
         }
@@ -376,13 +383,11 @@ class HomeViewModel @Inject constructor(
                 when (resolution) {
                     is StreamResolution.Playable -> playbackService.play(resolution.source)
                     is StreamResolution.OfficialEmbed -> {
-                        // Web players own their playback state. Remember the
-                        // channel when opening their player instead.
-                        rememberPlayedChannel(channelId)
-                        ensureActive()
+                        // Let the page start loading while DataStore persists the choice.
                         _uiState.update {
                             it.copy(playbackState = PlaybackState.OfficialEmbed(resolution.url))
                         }
+                        playedChannels.trySend(channelId)
                     }
                     is StreamResolution.ExternalApp -> _uiState.update {
                         it.copy(

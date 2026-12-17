@@ -1,6 +1,8 @@
 package com.tellyo.app
 
 import android.app.Application
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewStartUpConfig
 import androidx.work.Constraints
 import androidx.work.Configuration
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -25,11 +27,34 @@ class TellyoApplication : Application(), Configuration.Provider {
 
     private val refreshWorkScheduled = AtomicBoolean(false)
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val jojPlayerScript by lazy {
+        assets.open("players/joj.js").bufferedReader().use { it.readText() }
+    }
 
     /** Called after the first Activity frame; also survives Activity recreation. */
     fun scheduleBackgroundRefresh() {
         if (!refreshWorkScheduled.compareAndSet(false, true)) return
         backgroundScope.launch { enqueueRefreshWork() }
+        backgroundScope.launch {
+            warmUpWebView()
+            jojPlayerScript // Cache the adapter off the UI thread for the first click.
+        }
+    }
+
+    // Load the WebView provider once after first draw. Keep UI-thread work
+    // deferred until playback, and never navigate or create a hidden player.
+    @androidx.annotation.OptIn(WebViewCompat.ExperimentalAsyncStartUp::class)
+    private fun warmUpWebView() {
+        try {
+            // Already on Dispatchers.IO. Run provider discovery inline so a
+            // missing or disabled WebView throws inside this try block.
+            val config = WebViewStartUpConfig.Builder { task -> task.run() }
+                .setShouldRunUiThreadStartUpTasks(false)
+                .build()
+            WebViewCompat.startUpWebView(this, config) {}
+        } catch (_: RuntimeException) {
+            // Some TVs have no usable WebView. Native playback still works.
+        }
     }
 
     private fun enqueueRefreshWork() {

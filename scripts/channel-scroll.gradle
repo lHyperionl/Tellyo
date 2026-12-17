@@ -1,0 +1,15 @@
+// Opt-in JVM benchmark. Keep Robolectric and Android resources out of normal unit tests.
+allprojects { project ->
+    if (project.name == "app") {
+        project.plugins.withId("com.android.application") {
+            project.android.testOptions.unitTests.includeAndroidResources = true
+            project.android.sourceSets.test.java.srcDir(project.rootProject.file("scripts/scroll"))
+            project.dependencies.add("testImplementation", "org.robolectric:robolectric:4.14.1")
+            project.dependencies.add("testImplementation", "androidx.compose.ui:ui-test-junit4:1.7.6")
+            project.tasks.withType(Test).configureEach {
+                maxHeapSize = "2g"
+                testLogging.showStandardStreams = true
+            }
+        }
+    }
+}

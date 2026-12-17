@@ -216,7 +216,7 @@ fun PlayerScreen(
                 .padding(start = 28.dp, top = 24.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            TellyoLogo(iconSize = 26.dp, textSize = 26.sp)
+            TellyoLogo(width = 98.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LiveBadge()
                 Text(text = channelName, color = TellyoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

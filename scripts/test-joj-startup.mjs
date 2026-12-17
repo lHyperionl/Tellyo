@@ -7,7 +7,8 @@ const adapter = readFileSync(new URL('../app/src/main/assets/players/joj.js', im
 
 // Run the production adapter against a deterministic page and clock. The fake
 // player ignores early clicks, as Tivio does during asynchronous source setup.
-function page({ readyAt = Infinity, embedded = false } = {}) {
+function page({ readyAt = Infinity, embedded = false, beforeBody = false, child = false,
+                pathname = embedded ? '/embed/test' : '/live/3-jojkrimi' } = {}) {
     let now = 0;
     let mutation;
     const clicks = [];
@@ -15,6 +16,7 @@ function page({ readyAt = Infinity, embedded = false } = {}) {
     const listeners = new Map();
     const state = { consent: false, account: false, mounted: true };
     const window = { scrollTo() {} };
+    window.top = child ? {} : window;
     const video = { paused: true, readyState: 0 };
     function element(tagName, extra = {}) {
         return {
@@ -53,7 +55,7 @@ function page({ readyAt = Infinity, embedded = false } = {}) {
         contains(target) { return [play, icon, video, account].includes(target); },
     };
     const document = {
-        activeElement: null, body: {}, head: { appendChild() {} },
+        activeElement: null, body: beforeBody ? null : {}, head: { appendChild() {} },
         createElement() { return {}; },
         getElementById(id) { return state.consent && id === consent.id ? consent : null; },
         querySelector(selector) {
@@ -64,13 +66,14 @@ function page({ readyAt = Infinity, embedded = false } = {}) {
         removeEventListener(name) { listeners.delete(name); },
     };
     runInNewContext(adapter, {
-        window, document, location: { host: embedded ? 'media.joj.sk' : 'www.joj.sk' },
+        window, document, location: { host: embedded ? 'media.joj.sk' : 'www.joj.sk', pathname },
         Date: { now: () => now },
         getComputedStyle: () => ({ visibility: 'visible', display: 'block' }),
         MouseEvent: class {},
         MutationObserver: class {
             constructor(callback) { mutation = callback; }
             observe() {}
+            disconnect() { mutation = null; }
         },
         setInterval(callback, period) {
             const id = intervals.size + 1;
@@ -101,11 +104,32 @@ function page({ readyAt = Infinity, embedded = false } = {}) {
     };
 }
 
-test('starts promptly after asynchronous setup instead of waiting five seconds', () => {
+test('document-start injection waits for the body, then reacts to player mount', () => {
+    const p = page({ readyAt: 0, beforeBody: true });
+    p.mutate();
+    assert.equal(p.window.__tellyoJojInstalled, undefined);
+    p.state.mounted = false;
+    p.document.body = {};
+    p.mutate();
+    assert.deepEqual(p.clicks, []);
+    p.state.mounted = true;
+    p.mutate();
+    assert.deepEqual(p.clicks, [0]);
+});
+
+test('document-start injection ignores child frames and non-player pages', () => {
+    for (const options of [{ child: true }, { pathname: '/login' }, { embedded: true, pathname: '/live/' }]) {
+        const p = page(options);
+        assert.equal(p.window.__tellyoJojInstalled, undefined);
+        assert.deepEqual(p.clicks, []);
+    }
+});
+
+test('starts within half a second of initial asynchronous setup', () => {
     const p = page({ readyAt: 2100 });
     p.advance(3100);
     assert.equal(p.video.paused, false);
-    assert.deepEqual(p.clicks, [0, 1000, 2000, 3000]);
+    assert.deepEqual(p.clicks, [0, 500, 1000, 1500, 2000, 2500]);
 });
 
 test('does not click again while an accepted play request buffers or plays an ad', () => {
@@ -125,16 +149,16 @@ test('page mutations cannot flood the player with repeated Play clicks', () => {
     assert.deepEqual(p.clicks, [0]);
     p.advance(1000);
     for (let i = 0; i < 100; i++) p.mutate();
-    assert.deepEqual(p.clicks, [0, 1000]);
+    assert.deepEqual(p.clicks, [0, 500, 1000]);
 });
 
 test('retries stop after thirty seconds even if the player never starts', () => {
     const p = page();
     p.advance(60000);
-    assert.equal(p.clicks.length, 30);
+    assert.equal(p.clicks.length, 34);
     assert.equal(p.clicks.at(-1), 29000);
     p.mutate();
-    assert.equal(p.clicks.length, 30);
+    assert.equal(p.clicks.length, 34);
 });
 
 test('consent blocks playback attempts without making a choice', () => {

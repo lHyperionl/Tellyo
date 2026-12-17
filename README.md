@@ -1,49 +1,35 @@
-# Tellyo Android TV
+# Tellyo
 
-Android TV / Google TV app for live television and programme guides, designed for D-pad remotes.
+Live Slovak and Czech television for **Android TV and Google TV**, designed for your remote.
+
+**[Download the latest APK](https://github.com/lHyperionl/Tellyo/releases/latest)** · Requires Android 6.0 or newer.
 
 ## Features
 
-- Native Media3 playback for STVR, Slovak and selected Czech IPTV feeds, and configured authorized HLS/DASH streams.
-- Official Markíza, JOJ and TA3 web players with account access and optional filtering of separate ad requests (enabled by default).
-- Cached programme guides for 20 channels, with priority-aware imports and optional XMLTV overrides.
-- Persistent favorites, channel ordering, last-channel autoplay and playback quality settings.
-- Logo-colored ambient gradients on Home channel cards and the playback channel menu, enabled by default. Disable them in Nastavenia → Vzhľad a ovládanie → Ambientné farby kanálov.
-- Connection status, foreground-aware recovery that respects manual pause, and playback diagnostics.
-- Startup update checks with remote-friendly prompts, verified APK downloads and Android installer confirmation.
+- Live TV with a programme guide.
+- Favourites, custom channel ordering and last-channel autoplay.
+- Channel cards with ambient colours based on their logos, with an option to turn them off.
+- Playback quality settings and automatic connection recovery.
+- In-app update checks and APK downloads.
 
-External streams depend on provider availability, network and region. JOJ and Plus require an account in their official players.
+## Install
 
-Embedded players use a small built-in ad-host filter, not the uBlock Origin extension.
-Disable **Blokovať reklamy v prehrávači** in Settings if a player fails to start.
-Ads inside the broadcast remain; see [embedded ad filtering](docs/embedded-ad-filtering.md).
+1. Download **tellyo.apk** from the [latest release](https://github.com/lHyperionl/Tellyo/releases/latest).
+2. Transfer it to your TV, for example using a USB drive, and open it with a file manager.
+3. Allow installation from that file manager if Android asks, then install and open **Tellyo**.
 
-## Build and run
+Future releases are offered inside the app. Android asks you to confirm each installation.
 
-Requires JDK 17 or newer, Android SDK 35, and an Android TV device or emulator running Android 6.0 or newer. Set `JAVA_HOME` and `ANDROID_HOME` to your local installations; add Android SDK platform-tools to `PATH`.
+## Good to know
 
-On Windows, build, test and lint, then install on a connected TV:
+An internet connection is required. Channel availability depends on the broadcaster, your region and your network. Some channels use the broadcaster's official web player; JOJ and Plus require an account.
 
-```powershell
-.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
-adb install -r .\app\build\outputs\apk\debug\app-debug.apk
-adb shell monkey -p com.tellyo.app 1
-```
+If an official player fails to start, try turning off **Blokovať reklamy v prehrávači** in Settings. [How ad filtering works →](docs/embedded-ad-filtering.md)
 
-On Linux/macOS, use `bash ./gradlew` for Gradle commands. TV instrumentation tests use `:app:connectedDebugAndroidTest` and require a running emulator or device. Live-provider tests are opt-in.
+## Development
 
-For the local Windows TV emulator, run `scripts/start-tv-emulator.ps1` and keep its terminal open. See the [emulator setup notes](docs/emulator-startup-validation.md).
-
-## Configuration and documentation
-
-The bundled channel catalogue and cached data provide local fallbacks. An authorized HTTPS metadata endpoint can supply channels, provider routes and XMLTV; see the [configuration contract](docs/authorized-metadata.md). The **Signed Android release** workflow publishes signed public updates on default-branch pushes; see [update setup and signing](docs/app-updates.md).
-
-- [UI design](docs/ui-design.md) and [TV navigation fixes](docs/tv-ux-fixes-2026-10-04.md)
-- [IPTV validation](docs/iptv-validation.md) and [programme guide coverage](docs/programme-guide-validation-2026-10-06.md)
-- [Czech IPTV selection and validation](docs/czech-iptv-validation.md)
-- [Latest code review, fixes and test results](docs/app-code-review-fixes-2026-10-06.md)
+See the [development guide](docs/development.md) for building, testing and configuration, or [release and update setup](docs/app-updates.md) for signing and publishing.
 
 ## License
 
-Tellyo's source code is available under the [MIT license](LICENSE).
-Broadcaster brands, logos and content remain the property of their owners.
+[MIT](LICENSE). Broadcaster brands, logos and content belong to their respective owners.
