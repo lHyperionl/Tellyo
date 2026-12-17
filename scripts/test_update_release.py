@@ -54,13 +54,13 @@ class UpdateReleaseTests(unittest.TestCase):
                 packaging.prepare_release(root, output)
 
     def test_reads_only_a_single_verified_signer(self):
-        line = f"Signer #1 certificate SHA-256 digest: {packaging.OFFICIAL_CERT}\n"
-        with patch.object(packaging.shutil, "which", return_value="apksigner"), \
+        line = packaging.OFFICIAL_CERT + "\n"
+        with patch.dict(os.environ, {"ANDROID_HOME": "sdk"}), \
                 patch.object(packaging.subprocess, "check_output") as verify:
             verify.return_value = line
             self.assertEqual(packaging.OFFICIAL_CERT, packaging.verified_signer(Path("test.apk")))
-            verify.assert_called_once_with(["apksigner", "verify", "--print-certs", "test.apk"], text=True)
-            for report in ("", line + line.replace("#1", "#2")):
+            self.assertEqual("test.apk", verify.call_args.args[0][-1])
+            for report in ("", "invalid", line + line):
                 verify.return_value = report
                 with self.assertRaises(ValueError):
                     packaging.verified_signer(Path("test.apk"))

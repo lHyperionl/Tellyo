@@ -90,6 +90,9 @@ jobs:
       - name: Prepare update metadata
         shell: bash
         run: |
+          if [[ ! -f "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
           python3 -m unittest discover -s scripts -p test_update_release.py
           python3 scripts/create-update-manifest.py app/build/outputs/apk/release artifacts/release
 

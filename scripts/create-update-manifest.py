@@ -15,18 +15,15 @@ OFFICIAL_CERT = "07fa8b4c62cd439cb403c870a0185c612235e51bc8f730fee93eaebfb17496e
 
 
 def verified_signer(apk: Path) -> str:
-    tool = shutil.which("apksigner")
-    if not tool:
-        sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
-        tools = sdk / "build-tools"
-        versions = [v for v in tools.iterdir() if re.fullmatch(r"\d+\.\d+\.\d+", v.name)]
-        latest = max(versions, key=lambda v: tuple(map(int, v.name.split("."))))
-        tool = str(latest / ("apksigner.bat" if os.name == "nt" else "apksigner"))
-    report = subprocess.check_output([tool, "verify", "--print-certs", str(apk)], text=True)
-    certs = re.findall(r"^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})$", report, re.M)
-    if len(certs) != 1:
-        raise ValueError("Updates require exactly one verified APK signing certificate")
-    return certs[0].lower()
+    sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
+    jar = sdk / "build-tools/35.0.0/lib/apksigner.jar"
+    verifier = Path(__file__).with_name("VerifyUpdateSigner.java")
+    digest = subprocess.check_output(
+        ["java", "-cp", str(jar), str(verifier), str(apk)], text=True,
+    ).strip()
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("Expected one verified APK certificate fingerprint")
+    return digest
 
 
 def prepare_release(apk_directory: Path, output_directory: Path) -> dict:

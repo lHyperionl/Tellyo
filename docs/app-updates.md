@@ -49,7 +49,7 @@ never receive signing secrets or publish an update.
 - Default-branch/manual runs use `versionName = 0.1.<versionCode>` and tag
   `build-<versionCode>`. Stable version tags use the tag's version name.
 - Public assets are `tellyo.apk` and `tellyo-update.json`. Packaging runs
-  Android SDK Build Tools' `apksigner verify --print-certs` and requires one
+  the APK verifier from Android SDK Build Tools 35.0.0 and requires one
   signer. The official repository also checks that the certificate matches
   builds 1001–1003 before publishing. The manifest includes the certificate
   digest, Gradle's APK output metadata and the APK's checksum.
