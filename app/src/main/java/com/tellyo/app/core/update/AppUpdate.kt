@@ -1,6 +1,11 @@
 package com.tellyo.app.core.update
 
 import java.io.File
+import java.io.IOException
+
+internal class UpdateVerificationException(val reason: Reason, cause: Throwable? = null) : IOException(reason.name, cause) {
+    enum class Reason { INTEGRITY, PACKAGE, CERTIFICATE_UNAVAILABLE, SIGNER_MISMATCH }
+}
 
 data class AppUpdate(
     val versionCode: Int,

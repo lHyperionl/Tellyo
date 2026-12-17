@@ -118,7 +118,9 @@ fun UpdatePrompt(
             Text(
                 when (state.phase) {
                     UpdatePhase.AVAILABLE -> "Chcete aktualizovať aplikáciu teraz?"
-                    UpdatePhase.DOWNLOADING -> "Sťahovanie aktualizácie… ${(state.progress * 100).toInt()} %"
+                    UpdatePhase.BLOCKED -> "Túto aktualizáciu nemožno bezpečne nainštalovať."
+                    UpdatePhase.DOWNLOADING -> if (state.progress >= 1f) "Overuje sa aktualizácia…"
+                        else "Sťahovanie aktualizácie… ${(state.progress * 100).toInt()} %"
                     UpdatePhase.READY -> "Aktualizácia je pripravená. Inštaláciu potvrďte na ďalšej obrazovke. TV môže požiadať o povolenie inštalovať aplikácie."
                 },
                 fontSize = 16.sp, color = TellyoColors.TextSecondary,
@@ -129,14 +131,19 @@ fun UpdatePrompt(
             state.error?.let { error ->
                 Text(
                     when (error) {
-                        UpdateError.DOWNLOAD -> "Aktualizáciu sa nepodarilo stiahnuť alebo overiť. Skontrolujte pripojenie a skúste znova. Aktualizácie vyžadujú oficiálnu podpísanú verziu Tellyo."
+                        UpdateError.DOWNLOAD -> "Sťahovanie zlyhalo. Skontrolujte pripojenie a voľné miesto v TV."
+                        UpdateError.INTEGRITY -> "Súbor je neúplný alebo poškodený. Skúste ho stiahnuť znova."
+                        UpdateError.PACKAGE -> "TV nedokáže overiť aplikáciu alebo jej verziu. Skontrolujte súbor APK na stránke vydania."
+                        UpdateError.CERTIFICATE_UNAVAILABLE -> "TV nedokáže prečítať podpis aplikácie. Skúste otvoriť oficiálny súbor APK v inštalátore TV."
+                        UpdateError.SIGNER_MISMATCH -> "Podpis aktualizácie sa líši od podpisu nainštalovanej aplikácie. Overte zdroj inštalácie. Opakované sťahovanie nepomôže."
                         UpdateError.INSTALL -> "Inštalátor sa nepodarilo otvoriť. Povoľte Tellyo inštalovať aplikácie v nastaveniach TV a skúste znova."
                     },
                     fontSize = 14.sp, color = TellyoColors.Warning,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (state.phase != UpdatePhase.DOWNLOADING) {
+                val blocked = state.phase == UpdatePhase.BLOCKED
+                if (state.phase != UpdatePhase.DOWNLOADING && !blocked) {
                     TellyoButton(
                         text = if (state.phase == UpdatePhase.READY) "Nainštalovať"
                             else if (state.error != null) "Skúsiť znova" else "Aktualizovať",
@@ -146,8 +153,12 @@ fun UpdatePrompt(
                     )
                 }
                 TellyoButton(
-                    text = if (state.phase == UpdatePhase.DOWNLOADING) "Zrušiť" else "Neskôr",
-                    focusRequester = if (state.phase == UpdatePhase.DOWNLOADING) actionFocus else null,
+                    text = when (state.phase) {
+                        UpdatePhase.DOWNLOADING -> "Zrušiť"
+                        UpdatePhase.BLOCKED -> "Zavrieť"
+                        else -> "Neskôr"
+                    },
+                    focusRequester = if (state.phase == UpdatePhase.DOWNLOADING || blocked) actionFocus else null,
                     onClick = onDismiss,
                 )
             }

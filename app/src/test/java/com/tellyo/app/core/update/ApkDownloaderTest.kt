@@ -31,7 +31,8 @@ class ApkDownloaderTest {
     }
 
     @Test fun checksumMismatchDeletesPartialFile() {
-        rejects(update().copy(sha256 = "0".repeat(64)))
+        val error = rejects(update().copy(sha256 = "0".repeat(64)))
+        assertEquals(UpdateVerificationException.Reason.INTEGRITY, (error as UpdateVerificationException).reason)
     }
 
     @Test fun truncatedBodyDeletesPartialFile() {
@@ -46,13 +47,14 @@ class ApkDownloaderTest {
         rejects(update(), status = 500)
     }
 
-    private fun rejects(update: AppUpdate, status: Int = 200) {
+    private fun rejects(update: AppUpdate, status: Int = 200): IOException {
         val directory = temporary.newFolder()
-        assertThrows(IOException::class.java) {
+        val error = assertThrows(IOException::class.java) {
             runBlocking { downloader(directory, status).download(update) {} }
         }
         assertFalse(File(directory, "tellyo-1001.part").exists())
         assertFalse(File(directory, "tellyo-1001.apk").exists())
+        return error
     }
 
     private fun update() = AppUpdate(1001, "0.1.1001", "https://github.com/lHyperionl/Tellyo/releases/download/build-1001/tellyo.apk",

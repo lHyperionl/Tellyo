@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModelStore
 import com.tellyo.app.core.update.AppUpdate
 import com.tellyo.app.core.update.UpdateDownloader
 import com.tellyo.app.core.update.UpdateRepository
+import com.tellyo.app.core.update.UpdateVerificationException
+import com.tellyo.app.core.update.UpdateVerificationException.Reason
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -56,6 +58,38 @@ class UpdateViewModelTest {
         model.downloadUpdate()
         assertEquals(UpdatePhase.READY, model.uiState.value.phase)
         assertEquals(File("update.apk"), model.uiState.value.apk)
+    }
+
+    @Test fun incompatibleApksCannotBeRetriedOrInstalled() {
+        for ((reason, expected) in listOf(
+            Reason.SIGNER_MISMATCH to UpdateError.SIGNER_MISMATCH,
+            Reason.CERTIFICATE_UNAVAILABLE to UpdateError.CERTIFICATE_UNAVAILABLE,
+            Reason.PACKAGE to UpdateError.PACKAGE,
+        )) {
+            var attempts = 0
+            val model = model(downloader = download { attempts++; throw UpdateVerificationException(reason) })
+            model.checkOnStartup()
+            repeat(2) { model.downloadUpdate() }
+            assertEquals(1, attempts)
+            assertEquals(UpdatePhase.BLOCKED, model.uiState.value.phase)
+            assertEquals(expected, model.uiState.value.error)
+            assertNull(model.uiState.value.apk)
+            model.dismiss()
+            assertNull(model.uiState.value.update)
+        }
+    }
+
+    @Test fun damagedDownloadCanBeRetried() {
+        var attempts = 0
+        val model = model(downloader = download {
+            if (++attempts == 1) throw UpdateVerificationException(Reason.INTEGRITY)
+            File("update.apk")
+        })
+        model.checkOnStartup()
+        model.downloadUpdate()
+        assertEquals(UpdateError.INTEGRITY, model.uiState.value.error)
+        model.downloadUpdate()
+        assertEquals(UpdatePhase.READY, model.uiState.value.phase)
     }
 
     @Test fun failedDownloadCanBeRetried() {

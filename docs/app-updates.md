@@ -7,6 +7,12 @@ Slovak dialog with **Aktualizovať** and **Neskôr**. Choosing Later dismisses t
 offer until the next launch. Offline, missing-release and rate-limit failures
 are quiet and do not delay the dashboard or playback.
 
+Debug builds display **vývojová verzia** in Settings and skip the public
+update check. Release builds read the installed signing certificate and
+only offer an APK when its manifest contains a matching `signerSha256`.
+This field is the SHA-256 digest of the signing certificate's DER bytes.
+Older clients ignore the added field. New clients skip releases that omit it.
+
 Accepting the update downloads the APK with progress and a cancel action. The
 app verifies its exact size, SHA-256, package name, version code and signing
 certificate before offering **Nainštalovať**. This opens Android's system
@@ -14,6 +20,20 @@ installer using a read-only FileProvider URI. Android 8+ may first ask the user
 to allow Tellyo to install apps. Declining permission or cancelling the system
 installer leaves the ready update available to retry. Android 6/7 use the
 device-wide unknown-sources setting. The app never installs silently.
+
+Connection and integrity errors allow retry. If Android cannot read the
+package or signature, or the actual signer differs, the app discards the
+APK and offers **Zavrieť**. Changing installation permissions cannot fix a
+certificate mismatch.
+
+### Moving from 0.1.0
+
+Both development and release-signed copies used this version number. Older
+copies can still offer an incompatible update. Open the official
+[tellyo.apk](https://github.com/lHyperionl/Tellyo/releases/latest/download/tellyo.apk)
+in the TV's installer over the existing copy first. If Android confirms a
+signature conflict, record your favorites and settings before removing the
+old copy. Uninstalling clears local data. Then install the official APK.
 
 ## Automatic releases
 
@@ -28,8 +48,11 @@ never receive signing secrets or publish an update.
   the workflow, raise the offset above the largest published version code.
 - Default-branch/manual runs use `versionName = 0.1.<versionCode>` and tag
   `build-<versionCode>`. Stable version tags use the tag's version name.
-- Public assets are `tellyo.apk` and `tellyo-update.json`. The manifest is
-  generated from Gradle's actual APK output metadata and the APK's checksum.
+- Public assets are `tellyo.apk` and `tellyo-update.json`. Packaging runs
+  Android SDK Build Tools' `apksigner verify --print-certs` and requires one
+  signer. The official repository also checks that the certificate matches
+  builds 1001–1003 before publishing. The manifest includes the certificate
+  digest, Gradle's APK output metadata and the APK's checksum.
 - Uploads finish while the release is a draft, so a TV cannot see an incomplete
   release. Reruns do not replace published assets; an older run cannot become
   latest over a newer build. Auto-generated `build-*` tags do not retrigger

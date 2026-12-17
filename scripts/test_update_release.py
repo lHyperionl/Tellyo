@@ -35,16 +35,35 @@ class UpdateReleaseTests(unittest.TestCase):
             }
             (root / "output-metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
             output = root / "prepared"
-            result = packaging.prepare_release(root, output)
+            with patch.object(packaging, "verified_signer", return_value=packaging.OFFICIAL_CERT):
+                result = packaging.prepare_release(root, output)
+            self.assertEqual(packaging.OFFICIAL_CERT, result["signerSha256"])
             self.assertEqual(1042, result["versionCode"])
             self.assertEqual(hashlib.sha256(apk.read_bytes()).hexdigest(), result["sha256"])
             self.assertEqual(apk.stat().st_size, result["sizeBytes"])
             self.assertEqual(apk.read_bytes(), (output / "tellyo.apk").read_bytes())
             self.assertEqual(result, json.loads((output / "tellyo-update.json").read_text()))
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY": "lHyperionl/Tellyo"}), \
+                    patch.object(packaging, "verified_signer", return_value="b" * 64):
+                with self.assertRaisesRegex(ValueError, "signing certificate differs"):
+                    packaging.prepare_release(root, root / "wrong-key")
+                self.assertFalse((root / "wrong-key").exists())
             metadata["elements"][0]["outputFile"] = "app-release-unsigned.apk"
             (root / "output-metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
             with self.assertRaises(ValueError):
                 packaging.prepare_release(root, output)
+
+    def test_reads_only_a_single_verified_signer(self):
+        line = f"Signer #1 certificate SHA-256 digest: {packaging.OFFICIAL_CERT}\n"
+        with patch.object(packaging.shutil, "which", return_value="apksigner"), \
+                patch.object(packaging.subprocess, "check_output") as verify:
+            verify.return_value = line
+            self.assertEqual(packaging.OFFICIAL_CERT, packaging.verified_signer(Path("test.apk")))
+            verify.assert_called_once_with(["apksigner", "verify", "--print-certs", "test.apk"], text=True)
+            for report in ("", line + line.replace("#1", "#2")):
+                verify.return_value = report
+                with self.assertRaises(ValueError):
+                    packaging.verified_signer(Path("test.apk"))
 
     def test_publishes_only_after_both_assets_have_uploaded(self):
         calls = self.simulate_publication()

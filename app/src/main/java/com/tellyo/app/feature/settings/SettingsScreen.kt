@@ -68,7 +68,8 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Nastavenia", color = TellyoColors.TextPrimary, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
-            Text("Tellyo ${BuildConfig.VERSION_NAME}", color = TellyoColors.TextMuted, fontSize = 17.sp)
+            val buildLabel = if (BuildConfig.DEBUG) " (vývojová verzia)" else ""
+            Text("Tellyo ${BuildConfig.VERSION_NAME}$buildLabel", color = TellyoColors.TextMuted, fontSize = 17.sp)
         }
 
         SectionHeading(text = "Vzhľad a ovládanie")

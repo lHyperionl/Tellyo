@@ -18,6 +18,7 @@ class GitHubUpdateRepository(
     private val repository: String,
     private val installedVersionCode: Int,
     private val sdkInt: Int,
+    private val installedSignerSha256: () -> String?,
 ) : UpdateRepository {
     private val client = httpClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -32,6 +33,7 @@ class GitHubUpdateRepository(
     }
 
     override suspend fun checkForUpdate(): AppUpdate? = withContext(Dispatchers.IO) {
+        val signer = installedSignerSha256() ?: return@withContext null
         val releaseRequest = Request.Builder()
             .url("https://api.github.com/repos/$repository/releases/latest")
             .header("Accept", "application/vnd.github+json")
@@ -61,6 +63,8 @@ class GitHubUpdateRepository(
         require(manifest.versionCode in 1..2_100_000_000 && manifest.minSdk > 0)
         require(manifest.versionName.isNotBlank() && manifest.versionName.length <= 100)
         if (manifest.versionCode <= installedVersionCode || manifest.minSdk > sdkInt) return@withContext null
+        if (!signer.matches(Regex("[a-fA-F0-9]{64}")) ||
+            !signer.equals(manifest.signerSha256, ignoreCase = true)) return@withContext null
         require(manifest.sha256.matches(Regex("[a-fA-F0-9]{64}")))
         require(manifest.sizeBytes in 1..MAX_UPDATE_BYTES)
         require(manifest.apkAsset == "tellyo.apk")
@@ -107,6 +111,7 @@ internal data class UpdateManifest(
     val versionName: String,
     val minSdk: Int,
     val apkAsset: String,
+    val signerSha256: String? = null,
     val sha256: String,
     val sizeBytes: Long,
 )

@@ -16,9 +16,10 @@ import okhttp3.OkHttpClient
 object UpdateModule {
     @Provides
     @Singleton
-    fun provideUpdateRepository(client: OkHttpClient): UpdateRepository = GitHubUpdateRepository(
-        client, BuildConfig.TELLYO_UPDATE_REPOSITORY, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT,
-    )
+    fun provideUpdateRepository(@ApplicationContext context: Context, client: OkHttpClient): UpdateRepository =
+        GitHubUpdateRepository(
+            client, BuildConfig.TELLYO_UPDATE_REPOSITORY, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT,
+        ) { if (BuildConfig.DEBUG) null else context.installedSignerSha256() }
 
     @Provides
     @Singleton

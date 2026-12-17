@@ -19,6 +19,23 @@ class UpdatePromptFocusTest {
     @get:Rule val composeRule = createComposeRule()
     private val update = AppUpdate(1001, "0.1.1001", "https://github.com/example/app.apk", "a".repeat(64), 4)
 
+    @Test fun differentSignatureOffersOnlyClose() {
+        var dismissed = false
+        composeRule.setContent {
+            TellyoTheme {
+                UpdatePrompt(
+                    UpdateUiState(update = update, phase = UpdatePhase.BLOCKED, error = UpdateError.SIGNER_MISMATCH),
+                    { error("Unexpected download") }, { error("Unexpected install") }, { dismissed = true },
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Skúsiť znova").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Nainštalovať").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Zavrieť").assertIsFocused()
+            .performKeyInput { pressKey(Key.Enter) }
+        composeRule.runOnIdle { assertTrue(dismissed) }
+    }
+
     @Test fun updateReceivesFocusAndHandlesRemoteOk() {
         var accepted = false
         composeRule.setContent {
