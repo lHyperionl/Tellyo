@@ -4,8 +4,12 @@ Tellyo checks the latest public GitHub release once after the first Activity
 frame on launch. The check runs off the main thread and survives Activity
 recreation. A newer compatible Android `versionCode` produces a remote-friendly
 Slovak dialog with **Aktualizovať** and **Neskôr**. Choosing Later dismisses the
-offer until the next launch. Offline, missing-release and rate-limit failures
-are quiet and do not delay the dashboard or playback.
+automatic offer until the next launch. Startup check failures are silent.
+
+**Nastavenia → Údržba → Skontrolovať aktualizácie** runs the same check on
+demand, including after **Neskôr**. The button shows progress, failure or
+the absence of a compatible release. An available update opens the normal
+confirmation dialog. Repeated presses share an ongoing check.
 
 Debug builds display **vývojová verzia** in Settings and skip the public
 update check. Release builds read the installed signing certificate and
@@ -13,13 +17,23 @@ only offer an APK when its manifest contains a matching `signerSha256`.
 This field is the SHA-256 digest of the signing certificate's DER bytes.
 Older clients ignore the added field. New clients skip releases that omit it.
 
-Accepting the update downloads the APK with progress and a cancel action. The
+The initial offer leaves playback running. Accepting the update pauses native
+playback and releases the embedded web player so the TV does not have to stream
+video behind the download. Dismissing the dialog restores the previous screen.
+An embedded channel opens its official player again.
+
+The download shows progress and a cancel action. The
 app verifies its exact size, SHA-256, package name, version code and signing
 certificate before offering **Nainštalovať**. This opens Android's system
 installer using a read-only FileProvider URI. Android 8+ may first ask the user
 to allow Tellyo to install apps. Declining permission or cancelling the system
 installer leaves the ready update available to retry. Android 6/7 use the
 device-wide unknown-sources setting. The app never installs silently.
+
+If an older build closes while downloading, open the official
+[tellyo.apk](https://github.com/lHyperionl/Tellyo/releases/latest/download/tellyo.apk)
+with the TV's file manager and choose **Update**. Installing over a compatible
+copy keeps favourites and settings.
 
 Connection and integrity errors allow retry. If Android cannot read the
 package or signature, or the actual signer differs, the app discards the

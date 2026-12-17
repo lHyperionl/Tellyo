@@ -85,6 +85,7 @@ import com.tellyo.app.feature.guide.GuideUiState
 import com.tellyo.app.feature.settings.SettingsAction
 import com.tellyo.app.feature.settings.SettingsScreen
 import com.tellyo.app.feature.settings.SettingsUiState
+import com.tellyo.app.feature.update.UpdateCheckStatus
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -103,6 +104,8 @@ fun HomeScreen(
     onDiagnosticsAction: (DiagnosticsAction) -> Unit = {},
     settingsUiState: SettingsUiState = SettingsUiState(),
     onSettingsAction: (SettingsAction) -> Unit = {},
+    updateCheck: UpdateCheckStatus = UpdateCheckStatus.IDLE,
+    onCheckForUpdates: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val systemDensity = LocalDensity.current
@@ -128,6 +131,8 @@ fun HomeScreen(
                 onDiagnosticsAction = onDiagnosticsAction,
                 settingsUiState = settingsUiState,
                 onSettingsAction = onSettingsAction,
+                updateCheck = updateCheck,
+                onCheckForUpdates = onCheckForUpdates,
             )
         }
     }
@@ -143,6 +148,8 @@ private fun HomeDashboardFrame(
     onDiagnosticsAction: (DiagnosticsAction) -> Unit,
     settingsUiState: SettingsUiState,
     onSettingsAction: (SettingsAction) -> Unit,
+    updateCheck: UpdateCheckStatus,
+    onCheckForUpdates: () -> Unit,
 ) {
     val firstNavigationFocus = remember { FocusRequester() }
     val heroFocus = remember { FocusRequester() }
@@ -230,6 +237,8 @@ private fun HomeDashboardFrame(
                     entryFocus = destinationFocus,
                     autoFocusContent = uiState.focusContentOnDestination,
                     onAction = onSettingsAction,
+                    updateCheck = updateCheck,
+                    onCheckForUpdates = onCheckForUpdates,
                 )
             } else if (uiState.selectedDestination == NavigationDestination.FAVORITES) {
                 FavoritesScreen(

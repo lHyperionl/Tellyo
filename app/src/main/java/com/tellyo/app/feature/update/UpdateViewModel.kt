@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class UpdatePhase { AVAILABLE, DOWNLOADING, READY, BLOCKED }
+enum class UpdateCheckStatus { IDLE, CHECKING, NONE_AVAILABLE, FAILED }
 enum class UpdateError { DOWNLOAD, INTEGRITY, PACKAGE, CERTIFICATE_UNAVAILABLE, SIGNER_MISMATCH, INSTALL }
 
 data class UpdateUiState(
@@ -35,20 +36,44 @@ class UpdateViewModel @Inject constructor(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(UpdateUiState())
     val uiState = _uiState.asStateFlow()
+    private val _checkStatus = MutableStateFlow(UpdateCheckStatus.IDLE)
+    val checkStatus = _checkStatus.asStateFlow()
     private var checkedOnStartup = false
+    private var checkJob: Job? = null
     private var downloadJob: Job? = null
 
     /** Invoked after the first Activity frame, once across configuration changes. */
     fun checkOnStartup() {
         if (checkedOnStartup) return
         checkedOnStartup = true
-        viewModelScope.launch {
+        checkForUpdate()
+    }
+
+    fun checkFromSettings() {
+        if (_uiState.value.update != null) return
+        _checkStatus.value = UpdateCheckStatus.CHECKING
+        checkForUpdate()
+    }
+
+    private fun checkForUpdate() {
+        // A manual request can join the startup check and show its result.
+        if (checkJob?.isActive == true || _uiState.value.update != null) return
+        checkJob = viewModelScope.launch {
             try {
-                repository.checkForUpdate()?.let { _uiState.value = UpdateUiState(update = it) }
+                val update = repository.checkForUpdate()
+                if (update != null) {
+                    _checkStatus.value = UpdateCheckStatus.IDLE
+                    _uiState.value = UpdateUiState(update = update)
+                } else if (_checkStatus.value == UpdateCheckStatus.CHECKING) {
+                    _checkStatus.value = UpdateCheckStatus.NONE_AVAILABLE
+                }
             } catch (error: CancellationException) {
+                _checkStatus.value = UpdateCheckStatus.IDLE
                 throw error
             } catch (_: Exception) {
-                // Offline, rate limited, missing release, or invalid metadata: keep watching TV.
+                if (_checkStatus.value == UpdateCheckStatus.CHECKING) {
+                    _checkStatus.value = UpdateCheckStatus.FAILED
+                }
             }
         }
     }

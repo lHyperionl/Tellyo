@@ -18,7 +18,7 @@ Live Slovak and Czech television for **Android TV and Google TV**, designed for 
 2. Transfer it to your TV, for example using a USB drive, and open it with a file manager.
 3. Allow installation from that file manager if Android asks, then install and open **Tellyo**.
 
-Future releases are offered inside the app. Android asks you to confirm each installation.
+Future releases are offered inside the app. To check again after choosing **Neskôr**, open **Nastavenia → Údržba → Skontrolovať aktualizácie**. Android asks you to confirm each installation.
 
 If the pinned tile still shows the old logo after an update, restart the TV from its system menu. Android TV Home can keep a cached banner until it restarts. You can leave Tellyo installed and pinned.
 

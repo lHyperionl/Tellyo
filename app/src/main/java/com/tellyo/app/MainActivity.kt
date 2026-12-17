@@ -34,6 +34,7 @@ import com.tellyo.app.feature.player.PlayerScreen
 import com.tellyo.app.feature.player.OfficialEmbedPlayerScreen
 import com.tellyo.app.feature.player.QuickChannelSwitcher
 import com.tellyo.app.feature.settings.SettingsViewModel
+import com.tellyo.app.feature.update.UpdatePlaybackHost
 import com.tellyo.app.feature.update.UpdatePromptHost
 import com.tellyo.app.feature.update.UpdateViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -58,13 +59,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         clock.start()
-        playbackClient.onHostStarted()
-        homeViewModel.onHostStarted()
     }
 
     override fun onStop() {
-        homeViewModel.onHostStopped()
-        playbackClient.onHostStopped()
         clock.stop()
         super.onStop()
     }
@@ -116,6 +113,7 @@ class MainActivity : ComponentActivity() {
                 state
             } else remember { DiagnosticsUiState() }
             val settingsUiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+            val updateCheck by updateViewModel.checkStatus.collectAsStateWithLifecycle()
             TellyoTheme {
                 LaunchedEffect(settingsUiState.videoQuality) {
                     playbackClient.setVideoQuality(settingsUiState.videoQuality)
@@ -124,82 +122,97 @@ class MainActivity : ComponentActivity() {
                     LocalTellyoReduceMotion provides settingsUiState.reduceMotion,
                     com.tellyo.app.core.ui.theme.LocalTellyoAmbientChannelColors provides settingsUiState.ambientChannelColors,
                 ) {
-                    NetworkStatusOverlay(isInternetAvailable = uiState.isInternetAvailable) {
-                        if (uiState.playerVisible) {
-                            val player by playbackClient.player.collectAsStateWithLifecycle()
-                            val officialEmbed = uiState.playbackState as? PlaybackState.OfficialEmbed
-                            QuickChannelSwitcher(
-                                channels = uiState.channels,
-                                playingChannelId = uiState.selectedChannelId,
-                                programsByChannel = uiState.programsByChannel,
-                                now = uiState.now,
-                                onSwitchChannel = { id ->
-                                    homeViewModel.onAction(com.tellyo.app.feature.home.HomeAction.PlayChannel(id))
-                                },
-                                onBack = { homeViewModel.onAction(com.tellyo.app.feature.home.HomeAction.ClosePlayer) },
-                                registerKeyHandler = { quickChannelKeyHandler = it },
-                                // Web pages own arrows for consent, login and player menus.
-                                // Channel +/- remains available without inspecting page internals.
-                                allowDirectionalSwitching = officialEmbed == null,
-                            ) { onPlayerBack ->
-                                if (officialEmbed != null) {
-                                    OfficialEmbedPlayerScreen(
-                                        url = officialEmbed.url,
-                                        reloadGeneration = uiState.embedReloadGeneration,
-                                        blockAds = settingsUiState.blockEmbedAds,
+                    UpdatePlaybackHost(
+                        updates = updateViewModel.uiState,
+                        playerVisible = uiState.playerVisible,
+                        onStart = {
+                            playbackClient.onHostStarted()
+                            homeViewModel.onHostStarted()
+                        },
+                        onStop = {
+                            homeViewModel.onHostStopped()
+                            playbackClient.onHostStopped()
+                        },
+                    ) {
+                        NetworkStatusOverlay(isInternetAvailable = uiState.isInternetAvailable) {
+                            if (uiState.playerVisible) {
+                                val player by playbackClient.player.collectAsStateWithLifecycle()
+                                val officialEmbed = uiState.playbackState as? PlaybackState.OfficialEmbed
+                                QuickChannelSwitcher(
+                                    channels = uiState.channels,
+                                    playingChannelId = uiState.selectedChannelId,
+                                    programsByChannel = uiState.programsByChannel,
+                                    now = uiState.now,
+                                    onSwitchChannel = { id ->
+                                        homeViewModel.onAction(com.tellyo.app.feature.home.HomeAction.PlayChannel(id))
+                                    },
+                                    onBack = { homeViewModel.onAction(com.tellyo.app.feature.home.HomeAction.ClosePlayer) },
+                                    registerKeyHandler = { quickChannelKeyHandler = it },
+                                    // Web pages own arrows for consent, login and player menus.
+                                    // Channel +/- remains available without inspecting page internals.
+                                    allowDirectionalSwitching = officialEmbed == null,
+                                ) { onPlayerBack ->
+                                    if (officialEmbed != null) {
+                                        OfficialEmbedPlayerScreen(
+                                            url = officialEmbed.url,
+                                            reloadGeneration = uiState.embedReloadGeneration,
+                                            blockAds = settingsUiState.blockEmbedAds,
+                                            onBack = onPlayerBack,
+                                        )
+                                    } else PlayerScreen(
+                                        channelName = uiState.channels.firstOrNull {
+                                            it.id == uiState.selectedChannelId
+                                        }?.name ?: "Tellyo",
+                                        programTitle = uiState.programsByChannel[uiState.selectedChannelId]
+                                            .orEmpty()
+                                            .firstOrNull { program ->
+                                                program.start <= uiState.now && program.end.isAfter(uiState.now)
+                                            }
+                                            ?.title,
+                                        player = player,
+                                        playbackState = uiState.playbackState,
+                                        isInternetAvailable = uiState.isInternetAvailable,
                                         onBack = onPlayerBack,
+                                        onRetry = { homeViewModel.onAction(com.tellyo.app.feature.home.HomeAction.RetryPlayback) },
+                                        onOpenExternal = {
+                                            (uiState.playbackState as? PlaybackState.External)?.deepLink?.let { uri ->
+                                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                            }
+                                        },
+                                        onOpenGuide = {
+                                            homeViewModel.onAction(
+                                                com.tellyo.app.feature.home.HomeAction.ClosePlayer,
+                                            )
+                                            homeViewModel.onAction(
+                                                com.tellyo.app.feature.home.HomeAction.SelectDestination(
+                                                    com.tellyo.app.feature.home.NavigationDestination.GUIDE,
+                                                ),
+                                            )
+                                        },
                                     )
-                                } else PlayerScreen(
-                                    channelName = uiState.channels.firstOrNull {
-                                        it.id == uiState.selectedChannelId
-                                    }?.name ?: "Tellyo",
-                                    programTitle = uiState.programsByChannel[uiState.selectedChannelId]
-                                        .orEmpty()
-                                        .firstOrNull { program ->
-                                            program.start <= uiState.now && program.end.isAfter(uiState.now)
-                                        }
-                                        ?.title,
-                                    player = player,
-                                    playbackState = uiState.playbackState,
-                                    isInternetAvailable = uiState.isInternetAvailable,
-                                    onBack = onPlayerBack,
-                                    onRetry = { homeViewModel.onAction(com.tellyo.app.feature.home.HomeAction.RetryPlayback) },
-                                    onOpenExternal = {
-                                        (uiState.playbackState as? PlaybackState.External)?.deepLink?.let { uri ->
-                                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                }
+                            } else {
+                                HomeScreen(
+                                    uiState = uiState,
+                                    onAction = homeViewModel::onAction,
+                                    guideUiState = guideUiState,
+                                    onGuideAction = { action ->
+                                        if (action is GuideAction.OpenChannel) {
+                                            homeViewModel.onAction(
+                                                com.tellyo.app.feature.home.HomeAction.PlayChannel(action.channelId),
+                                            )
+                                        } else {
+                                            guideViewModel.onAction(action)
                                         }
                                     },
-                                    onOpenGuide = {
-                                        homeViewModel.onAction(
-                                            com.tellyo.app.feature.home.HomeAction.ClosePlayer,
-                                        )
-                                        homeViewModel.onAction(
-                                            com.tellyo.app.feature.home.HomeAction.SelectDestination(
-                                                com.tellyo.app.feature.home.NavigationDestination.GUIDE,
-                                            ),
-                                        )
-                                    },
+                                    diagnosticsUiState = diagnosticsUiState,
+                                    onDiagnosticsAction = { diagnosticsViewModel.onAction(it) },
+                                    settingsUiState = settingsUiState,
+                                    onSettingsAction = settingsViewModel::onAction,
+                                    updateCheck = updateCheck,
+                                    onCheckForUpdates = updateViewModel::checkFromSettings,
                                 )
                             }
-                        } else {
-                            HomeScreen(
-                                uiState = uiState,
-                                onAction = homeViewModel::onAction,
-                                guideUiState = guideUiState,
-                                onGuideAction = { action ->
-                                    if (action is GuideAction.OpenChannel) {
-                                        homeViewModel.onAction(
-                                            com.tellyo.app.feature.home.HomeAction.PlayChannel(action.channelId),
-                                        )
-                                    } else {
-                                        guideViewModel.onAction(action)
-                                    }
-                                },
-                                diagnosticsUiState = diagnosticsUiState,
-                                onDiagnosticsAction = { diagnosticsViewModel.onAction(it) },
-                                settingsUiState = settingsUiState,
-                                onSettingsAction = settingsViewModel::onAction,
-                            )
                         }
                     }
                     UpdatePromptHost(updateViewModel)

@@ -12,13 +12,22 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tellyo.app.core.ui.components.NetworkStatusOverlay
 import com.tellyo.app.core.ui.theme.TellyoTheme
+import com.tellyo.app.core.update.AppUpdate
+import com.tellyo.app.feature.update.UpdateError
+import com.tellyo.app.feature.update.UpdatePhase
+import com.tellyo.app.feature.update.UpdatePlaybackHost
+import com.tellyo.app.feature.update.UpdatePrompt
+import com.tellyo.app.feature.update.UpdateUiState
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -74,6 +83,53 @@ class NetworkStatusOverlayTest {
         rule.runOnIdle {
             assertSame(view, findWebView(rule.activity.window.decorView))
             assertEquals(Triple("about:blank", 1, true), view.tag)
+        }
+    }
+
+    @Test fun updateReleasesPlayerThroughProgressRetryAndInstallerUntilDismissed() {
+        val offer = UpdateUiState(update = AppUpdate(1006, "0.1.1006", "https://example.com/tellyo.apk", "a".repeat(64), 100))
+        val updates = MutableStateFlow(offer)
+        val events = mutableListOf<String>()
+        rule.setContent {
+            TellyoTheme {
+                UpdatePlaybackHost(updates, playerVisible = true, onStart = { events += "start" }, onStop = { events += "stop" }) {
+                    OfficialEmbedPlayerScreen(url = "about:blank", onBack = {})
+                }
+                UpdatePrompt(
+                    state = updates.collectAsStateWithLifecycle().value,
+                    onDownload = { updates.value = offer.copy(phase = UpdatePhase.DOWNLOADING) },
+                    onInstall = { error("Unexpected install") },
+                    onDismiss = { updates.value = UpdateUiState() },
+                )
+            }
+        }
+        val root = rule.activity.window.decorView
+        val original = rule.runOnIdle { requireNotNull(findWebView(root)) }
+        fun pressOk(label: String) {
+            rule.onNodeWithContentDescription(label).assertIsFocused()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            rule.waitForIdle()
+        }
+        pressOk("Aktualizovať")
+        for (progress in listOf(.17f, .18f, .19f, 1f)) {
+            rule.runOnIdle { updates.value = updates.value.copy(progress = progress) }
+            rule.onNodeWithContentDescription("Zrušiť").assertIsFocused()
+            rule.runOnIdle { assertNull(findWebView(root)) }
+        }
+        rule.runOnIdle { updates.value = offer.copy(error = UpdateError.DOWNLOAD) }
+        pressOk("Skúsiť znova")
+        rule.runOnIdle { updates.value = offer.copy(phase = UpdatePhase.READY) }
+        rule.onNodeWithContentDescription("Nainštalovať").assertIsFocused()
+        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.runOnIdle {
+            assertNull(findWebView(root))
+            assertEquals(listOf("start", "stop"), events)
+            updates.value = UpdateUiState()
+        }
+        rule.runOnIdle {
+            assertNotSame(original, requireNotNull(findWebView(root)))
+            assertEquals(listOf("start", "stop", "start"), events)
         }
     }
 

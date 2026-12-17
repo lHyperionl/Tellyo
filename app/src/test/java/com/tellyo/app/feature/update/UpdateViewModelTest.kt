@@ -42,6 +42,43 @@ class UpdateViewModelTest {
         model.checkOnStartup()
         assertNull(model.uiState.value.update)
         assertNull(model.uiState.value.error)
+        assertEquals(UpdateCheckStatus.IDLE, model.checkStatus.value)
+    }
+
+    @Test fun manualCheckReopensDismissedOfferWithoutDownloading() {
+        var checks = 0
+        val model = model(repository { checks++; update }, download { error("No consent") })
+        model.checkOnStartup()
+        model.dismiss()
+        model.checkFromSettings()
+        assertEquals(2, checks)
+        assertEquals(update, model.uiState.value.update)
+        assertEquals(UpdatePhase.AVAILABLE, model.uiState.value.phase)
+        assertEquals(UpdateCheckStatus.IDLE, model.checkStatus.value)
+    }
+
+    @Test fun manualCheckJoinsStartupAndRepeatedClicksShareTheResult() {
+        var checks = 0
+        val gate = CompletableDeferred<AppUpdate?>()
+        val model = model(repository { checks++; gate.await() })
+        model.checkOnStartup()
+        repeat(3) { model.checkFromSettings() }
+        assertEquals(UpdateCheckStatus.CHECKING, model.checkStatus.value)
+        assertEquals(1, checks)
+        gate.complete(null)
+        assertEquals(UpdateCheckStatus.NONE_AVAILABLE, model.checkStatus.value)
+        assertNull(model.uiState.value.update)
+    }
+
+    @Test fun failedManualCheckCanBeRetried() {
+        var checks = 0
+        val model = model(repository { if (++checks == 1) throw IOException("offline") else update })
+        model.checkFromSettings()
+        assertEquals(UpdateCheckStatus.FAILED, model.checkStatus.value)
+        assertNull(model.uiState.value.update)
+        model.checkFromSettings()
+        assertEquals(update, model.uiState.value.update)
+        assertEquals(UpdateCheckStatus.IDLE, model.checkStatus.value)
     }
 
     @Test fun laterDismissesPromptUntilNextLaunch() {

@@ -24,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +39,7 @@ import com.tellyo.app.core.ui.components.TellyoFocusStyles
 import com.tellyo.app.core.ui.components.TellyoIcon
 import com.tellyo.app.core.ui.components.TellyoIcon as TellyoIconType
 import com.tellyo.app.core.ui.theme.TellyoColors
+import com.tellyo.app.feature.update.UpdateCheckStatus
 
 @Composable
 fun SettingsScreen(
@@ -43,12 +47,15 @@ fun SettingsScreen(
     navigationFocus: FocusRequester,
     entryFocus: FocusRequester? = null,
     autoFocusContent: Boolean = true,
+    updateCheck: UpdateCheckStatus = UpdateCheckStatus.IDLE,
+    onCheckForUpdates: () -> Unit = {},
     onAction: (SettingsAction) -> Unit,
 ) {
     val motionFocus = entryFocus ?: remember { FocusRequester() }
     val qualityFocus = remember { FocusRequester() }
     val ambientFocus = remember { FocusRequester() }
     val adFilterFocus = remember { FocusRequester() }
+    val updateFocus = remember { FocusRequester() }
     val resetFocus = remember { FocusRequester() }
 
     LaunchedEffect(autoFocusContent) {
@@ -60,7 +67,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(top = 8.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -117,18 +124,54 @@ fun SettingsScreen(
             focusRequester = adFilterFocus,
             navigationFocus = navigationFocus,
             upFocus = qualityFocus,
-            downFocus = resetFocus,
+            downFocus = updateFocus,
             onClick = { onAction(SettingsAction.ToggleBlockEmbedAds) },
         )
 
         SectionHeading(text = "Údržba")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            TellyoButton(
+                text = "Skontrolovať aktualizácie",
+                icon = TellyoIconType.REFRESH,
+                focusRequester = updateFocus,
+                modifier = Modifier.focusProperties {
+                    left = navigationFocus
+                    up = adFilterFocus
+                    down = resetFocus
+                },
+                enabled = updateCheck != UpdateCheckStatus.CHECKING,
+                onClick = onCheckForUpdates,
+            )
+            val message = when (updateCheck) {
+                UpdateCheckStatus.IDLE -> null
+                UpdateCheckStatus.CHECKING -> "Kontrolujem aktualizácie…"
+                UpdateCheckStatus.NONE_AVAILABLE -> if (BuildConfig.DEBUG) {
+                    "Vývojová verzia nepodporuje aktualizácie."
+                } else {
+                    "Nie je dostupná nová aktualizácia."
+                }
+                UpdateCheckStatus.FAILED -> "Kontrola zlyhala. Skúste to znova."
+            }
+            if (message != null) {
+                Text(
+                    message,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    fontSize = 16.sp,
+                    color = if (updateCheck == UpdateCheckStatus.FAILED) TellyoColors.Warning else TellyoColors.TextSecondary,
+                )
+            }
+        }
         TellyoButton(
             text = "Obnoviť predvolené nastavenia",
             icon = TellyoIconType.SETTINGS,
             focusRequester = resetFocus,
             modifier = Modifier.focusProperties {
                 left = navigationFocus
-                up = adFilterFocus
+                up = updateFocus
             },
             onClick = { onAction(SettingsAction.Reset) },
         )

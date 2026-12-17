@@ -10,8 +10,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -19,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -31,11 +34,41 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tellyo.app.core.ui.components.TellyoButton
 import com.tellyo.app.core.ui.components.TellyoProgressBar
 import com.tellyo.app.core.ui.theme.TellyoColors
 import java.io.File
+import kotlinx.coroutines.flow.StateFlow
+
+/** Leave playback alone until the viewer accepts. Keep it suspended across
+ * verification, retries and trips to the system installer until dismissal. */
+@Composable
+internal fun UpdatePlaybackHost(
+    updates: StateFlow<UpdateUiState>,
+    playerVisible: Boolean,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val state = updates.collectAsStateWithLifecycle()
+    // Progress changes should only recompose the dialog.
+    val suspended by remember(state) {
+        derivedStateOf { state.value.phase != UpdatePhase.AVAILABLE || state.value.error != null }
+    }
+    if (suspended && playerVisible) {
+        // Removing the player from composition disposes its WebView and video surface.
+        Box(Modifier.fillMaxSize().background(TellyoColors.BackgroundPrimary))
+    } else {
+        // Keep Settings mounted so cancellation returns to the update button.
+        LifecycleStartEffect(Unit) {
+            onStart()
+            onStopOrDispose { onStop() }
+        }
+        content()
+    }
+}
 
 @Composable
 fun UpdatePromptHost(viewModel: UpdateViewModel) {
