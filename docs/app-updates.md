@@ -135,3 +135,21 @@ skipped live-provider test. All five release-script tests passed, and the
 release APK verified with Android signing schemes v1, v2 and v3. Instrumentation
 tests compiled, but execution was blocked by both installed TV emulators
 remaining offline before app installation.
+
+## Android 9 guide refresh crash (18 December 2026)
+
+After each install or update, Android 9 runs the app under its JIT until the
+next background compile. During that window, a runtime bug aborted Tellyo about
+20 seconds after launch during the programme-guide refresh, with "GC tried to
+mark invalid reference 0xebadde09" in logcat. Several updates in one day kept a
+Mi Box 4 in that window. The same build ran without problems once fully
+compiled ahead of time.
+
+- `app/src/main/baseline-prof.txt` lists the guide's code path, so Android's
+  background compile (`speed-profile`) covers it. On the Mi Box, 3 of 3 refreshes
+  completed after that compile, compared with 3 of 3 aborts before it.
+- Until that compile runs, the refresh happens in the separate `:epg` process
+  (`EpgRefreshService`). An abort there stops only the refresh; the TV interface
+  and playback keep running, and Room keeps the last saved guide.
+  `EpgRefreshCrashGuard` then postpones the next attempt by 15 minutes, doubling
+  up to 6 hours, so the refresh does not crash every few minutes.

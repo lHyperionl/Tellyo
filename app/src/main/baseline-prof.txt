@@ -1,0 +1,17 @@
+# Compile the programme-guide refresh ahead of time (see EpgRefreshService).
+# On Android 9, running this path under the JIT aborts the :epg process with
+# "GC tried to mark invalid reference 0xebadde09"; ahead-of-time code does not.
+HSPLcom/tellyo/app/core/epg/**;->**(**)**
+HSPLcom/tellyo/app/core/network/**;->**(**)**
+HSPLcom/tellyo/app/core/database/**;->**(**)**
+HSPLcom/tellyo/app/core/provider/**;->**(**)**
+HSPLcom/tellyo/app/core/model/**;->**(**)**
+HSPLkotlin/**;->**(**)**
+HSPLkotlinx/coroutines/**;->**(**)**
+HSPLokio/**;->**(**)**
+HSPLokhttp3/**;->**(**)**
+HSPLorg/jsoup/**;->**(**)**
+HSPLandroidx/room/**;->**(**)**
+HSPLandroidx/sqlite/**;->**(**)**
+HSPLandroidx/datastore/**;->**(**)**
+HSPLdagger/**;->**(**)**

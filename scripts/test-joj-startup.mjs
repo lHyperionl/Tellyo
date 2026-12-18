@@ -137,7 +137,24 @@ test('does not click again while an accepted play request buffers or plays an ad
     p.advance(10000);
     assert.equal(p.video.readyState, 0); // No frame has arrived yet.
     assert.deepEqual(p.clicks, [0]);
-    p.video.paused = true; // A later pause must stay paused.
+});
+
+test('presses Play again when an accepted request falls back to paused before any frame', () => {
+    const p = page({ readyAt: 0 });
+    p.advance(5000);
+    assert.deepEqual(p.clicks, [0]);
+    p.video.paused = true; // Tivio paused again, for example after a blocked ad request.
+    p.mutate();
+    assert.deepEqual(p.clicks, [0, 5000]);
+    assert.equal(p.video.paused, false);
+});
+
+test('leaves a later pause alone once video has decoded for five seconds', () => {
+    const p = page({ readyAt: 0 });
+    p.video.readyState = 4;
+    p.video.videoWidth = 720;
+    p.advance(6000);
+    p.video.paused = true;
     p.mutate();
     p.advance(10000);
     assert.deepEqual(p.clicks, [0]);
@@ -152,13 +169,14 @@ test('page mutations cannot flood the player with repeated Play clicks', () => {
     assert.deepEqual(p.clicks, [0, 500, 1000]);
 });
 
-test('retries stop after thirty seconds even if the player never starts', () => {
+test('retries back off and stop after forty-five seconds if the player never starts', () => {
     const p = page();
-    p.advance(60000);
-    assert.equal(p.clicks.length, 34);
-    assert.equal(p.clicks.at(-1), 29000);
+    p.advance(120000);
+    assert.deepEqual(p.clicks.slice(0, 10), [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 5500]);
+    assert.equal(p.clicks.at(-1), 44500);
+    assert.equal(p.clicks.length, 36);
     p.mutate();
-    assert.equal(p.clicks.length, 34);
+    assert.equal(p.clicks.length, 36);
 });
 
 test('consent blocks playback attempts without making a choice', () => {
@@ -172,13 +190,31 @@ test('consent blocks playback attempts without making a choice', () => {
     assert.deepEqual(p.clicks, [0, 5000]);
 });
 
-test('account gate stops retries and focuses the official sign-in link', () => {
+test('account gate focuses the official sign-in link without pressing Play', () => {
     const p = page();
     p.state.account = true;
     p.mutate();
     p.advance(5000);
     assert.deepEqual(p.clicks, [0]);
     assert.equal(p.document.activeElement.innerText, 'Prihlásiť sa');
+});
+
+test('sign-in links shown before the session loads do not cancel startup', () => {
+    const p = page();
+    p.state.account = true;
+    p.advance(3000);
+    p.state.account = false; // A signed-in session finished loading.
+    p.mutate();
+    assert.deepEqual(p.clicks, [0, 3000]);
+});
+
+test('the startup timer stops even while a page stays signed out', () => {
+    const p = page();
+    p.state.account = true;
+    p.advance(120000);
+    p.state.account = false;
+    p.mutate();
+    assert.deepEqual(p.clicks, [0]);
 });
 
 test('remote activation of a focused player control cancels automatic retries', () => {

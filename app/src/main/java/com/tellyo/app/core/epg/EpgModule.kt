@@ -37,5 +37,5 @@ abstract class EpgModule {
 
     @Binds
     @Singleton
-    abstract fun bindEpgRepository(repository: RoomEpgRepository): EpgRepository
+    abstract fun bindEpgRepository(repository: ProcessIsolatedEpgRepository): EpgRepository
 }

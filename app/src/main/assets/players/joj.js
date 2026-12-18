@@ -59,8 +59,16 @@
     }
     let consentSelection = 'didomi-notice-disagree-button';
     let startupFinished = embedded;
+    const installedAt = Date.now();
     let firstAttemptAt = null;
     let nextStartAt = 0;
+    let playingSince = null;
+    // Tivio sets paused=false on the first request, then can pause again before
+    // any frame arrives (for example when its blocked ad request fails). Only
+    // decoded, advancing video counts as a successful start.
+    function decoding(video) {
+        return !video.paused && !video.ended && video.readyState >= 3 && video.videoWidth > 0;
+    }
     function activate(element) {
         // Tivio binds its action to the icon inside the titled container.
         // Clicking the container itself never reaches that child handler.
@@ -69,6 +77,9 @@
         target.dispatchEvent(new MouseEvent('click', {bubbles:true,cancelable:true,view:window}));
     }
     function refresh() {
+        // Consent, sign-in and account pages return early below; still stop
+        // the startup timer once nothing can start on its own any more.
+        if (!startupFinished && Date.now() - installedAt >= 90000) startupFinished = true;
         const buttons = consentButtons();
         if (buttons.length) {
             if (!buttons.includes(document.activeElement)) {
@@ -81,7 +92,8 @@
         if (modal) return;
         const account = accountButtons();
         if (account.length) {
-            startupFinished = true;
+            // Signed-in pages can show these briefly before the session loads,
+            // so keep watching for the player until the startup deadline.
             if (!account.includes(document.activeElement)) {
                 account[0].tabIndex = 0;
                 account[0].focus({preventScroll:true});
@@ -90,26 +102,30 @@
         }
         if (!startupFinished) {
             const now = Date.now();
-            if (firstAttemptAt !== null && now - firstAttemptAt >= 30000) {
+            if (firstAttemptAt !== null && now - firstAttemptAt >= 45000) {
                 startupFinished = true;
                 return;
             }
             const player = root();
-            // A successful play request sets paused=false before frames arrive.
-            // Leave buffering and pre-roll alone rather than issuing more clicks.
-            if (player && Array.from(player.querySelectorAll('video')).some(v => !v.paused)) {
-                startupFinished = true;
+            const videos = player ? Array.from(player.querySelectorAll('video')) : [];
+            if (videos.some(decoding)) {
+                if (playingSince === null) playingSince = now;
+                else if (now - playingSince >= 5000) startupFinished = true;
                 return;
             }
+            playingSince = null;
+            // A request in progress sets paused=false before frames arrive:
+            // leave buffering and pre-roll alone rather than toggling them.
+            if (videos.some(v => !v.paused)) return;
             if (window.__tellyoMediaLifecycle && !window.__tellyoMediaLifecycle.active) return;
             const play = player && player.querySelector('[title="Spustiť"]');
             // The control renders before Tivio finishes its asynchronous source
-            // setup. Retry promptly within a 30-second window, but only while
-            // its visible Play control remains available and media is paused.
+            // setup, and a first request can fall back to paused. Press Play
+            // again while it is visible and nothing is decoding.
             if (visible(play) && now >= nextStartAt) {
                 if (firstAttemptAt === null) firstAttemptAt = now;
                 // Check more promptly during initial source setup, then back off.
-                nextStartAt = now + (now - firstAttemptAt < 4000 ? 500 : 1000);
+                nextStartAt = now + (now - firstAttemptAt < 4000 ? 500 : 1500);
                 activate(play);
             }
         }

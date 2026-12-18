@@ -117,3 +117,25 @@ The TV emulator did not boot during this run. For device measurements, the
 opt-in commands above log `TellyoEmbedTiming` from the PlayChannel action to
 either the sign-in gate or confirmed audible live playback. These times include
 any consent steps. The live test also saves `openToConfirmedLiveMs` per channel.
+
+## Play pressed again after a stalled start (18 December 2026)
+
+On a Mi Box 4 (Android 9, WebView 138), JOJ Krimi often stopped on the poster
+and needed a manual Play press. Tivio reported `paused = false` after the first
+click, then paused again with `readyState` 0 before any frame arrived. The
+adapter treated the brief `paused = false` as a successful start and stopped.
+
+The adapter now counts a start as successful only after the video has decoded
+frames (`readyState` 3 or more, a non-zero `videoWidth`) for five seconds.
+While Play is still visible and nothing decodes, it presses Play again: every
+500 ms for the first four seconds, then every 1.5 seconds. Retries end 45
+seconds after the first press, 90 seconds after the adapter loads, or on any
+viewer interaction. A sign-in link no longer ends startup, because it can
+appear before a signed-in session finishes loading. While it is shown, the
+adapter focuses it and does not press Play.
+
+All 17 checks in `node --test scripts/test-joj-startup.mjs` passed. On the
+Mi Box, JOJ Krimi started without a remote press in all three opens. Decoded
+video was playing 45–50 seconds after the channel opened. Most of that time is
+the broadcaster page and player loading. In one open, the Play control came
+back after the first press, and the adapter's second press started playback.

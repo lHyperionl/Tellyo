@@ -58,5 +58,10 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+        <!-- Guide downloads and parsing run apart from the TV interface; see EpgRefreshService. -->
+        <service
+            android:name=".core.epg.EpgRefreshService"
+            android:exported="false"
+            android:process=":epg" />
     </application>
 </manifest>
